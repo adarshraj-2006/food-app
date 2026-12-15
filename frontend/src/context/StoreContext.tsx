@@ -67,7 +67,7 @@ export const StoreContextProvider = (props) => {
                 setFoodList(response.data.data);
             }
         } catch (error) {
-            console.error("Error fetching food list:", error);
+            console.error("Error fetching food list: error checking", error);
         } finally {
             setIsLoading(false);
         }
