@@ -50,7 +50,8 @@ const placeOrder = async (req, res) => {
         const subtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
         const amount = subtotal + DELIVERY_CHARGE + PLATFORM_FEE;
 
-        const razorpayOrder = cod ? null : await createRazorpayOrder(amount);
+        const test = !cod && process.env.PAYMENT_TEST_MODE === "true";
+        const razorpayOrder = cod || test ? null : await createRazorpayOrder(amount);
 
         const newOrder = new orderModel({
             userId: req.userId,
@@ -58,13 +59,15 @@ const placeOrder = async (req, res) => {
             amount,
             address,
             razorpayOrderId: razorpayOrder?.id,
-            paymentMethod: cod ? "cod" : "online"
+            paymentMethod: cod ? "cod" : "online",
+            payment: test,
+            testPayment: test
         });
         await newOrder.save();
 
-        if (cod) {
+        if (cod || test) {
             await userModel.findByIdAndUpdate(req.userId, { cartData: {} });
-            return successResponse(res, "Order Placed", { db_order_id: newOrder._id, total: amount }, 201);
+            return successResponse(res, "Order Placed", { test, db_order_id: newOrder._id, total: amount }, 201);
         }
 
         return successResponse(res, "Order Created", {

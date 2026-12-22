@@ -66,9 +66,10 @@ const PlaceOrder = () => {
       }
       const { key_id, order_id, amount, currency, db_order_id, total } = response.data.data;
 
-      if (method === "cod") {
+      if (response.data.data.test) alert("Payment successful (test mode). No money was charged.");
+      if (method === "cod" || response.data.data.test) {
         setCartItems({});
-        navigate("/order-confirmation", { replace: true, state: { orderId: db_order_id, total, paymentMethod: "Cash on Delivery", address: `${data.street}, ${data.city}` } });
+        navigate("/order-confirmation", { replace: true, state: { orderId: db_order_id, total, paymentMethod: response.data.data.test ? "Online (test)" : "Cash on Delivery", address: `${data.street}, ${data.city}` } });
         return;
       }
 

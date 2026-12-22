@@ -2,7 +2,8 @@ import React, { useState, useContext } from "react";
 import MainLayout from '../../components/layout/MainLayout/MainLayout';
 import Header from '../../components/Header/Header';
 import ExploreMenu from '../../components/ExploreMenu/ExploreMenu';
-import RestaurantDisplay from '../../components/RestaurantDisplay/RestaurantDisplay';
+import Restaurants from '../../components/Restaurants/Restaurants';
+import Announcement from '../../components/Announcement/Announcement';
 import FoodDisplay from '../../components/FoodDisplay/FoodDisplay';
 import FoodSection from '../../components/FoodSection/FoodSection';
 import OffersCarousel from '../../components/OffersCarousel/OffersCarousel';
@@ -27,6 +28,7 @@ const Home = () => {
 
   return (
     <MainLayout>
+      <Announcement />
       <div className="flex flex-col gap-10 md:gap-24 pb-20 overflow-x-hidden">
         {/* Full Width Header */}
         <section id="home" className="w-full">
@@ -45,11 +47,12 @@ const Home = () => {
 
               {/* Restaurant Section First as per user request */}
               <section id="restaurants">
-                <RestaurantDisplay />
+                <Restaurants />
               </section>
 
               <section id="menu">
                 <ExploreMenu category={category} setCategory={setCategory} />
+                {category.toLowerCase() !== "all" && <FoodSection title={category} items={food_list.filter((f: any) => f.category === category)} />}
               </section>
 
               <div className="space-y-4">
