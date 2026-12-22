@@ -15,10 +15,17 @@ const handle = (fn) => async (req, res) => {
 
 router.get("/restaurants", handle(async (req, res) => {
   const sellers = await users.find({ isSeller: true, sellerApproved: true, isOpen: { $ne: false } }).lean();
-  const data = await Promise.all(sellers.map(async (s) => ({
-    id: String(s._id), name: s.restaurantName, about: s.about, address: s.address,
-    dishes: await food.countDocuments({ sellerId: String(s._id), available: { $ne: false } }),
-  })));
+  const data = await Promise.all(sellers.map(async (s) => {
+    const menu = await food.find({ sellerId: String(s._id), available: { $ne: false } }).lean();
+    return {
+      id: String(s._id), name: s.restaurantName, about: s.about, address: s.address,
+      dishes: menu.length,
+      cover: menu[0]?.image,
+      minPrice: menu.length ? Math.min(...menu.map((f) => f.price * (100 - (f.discount || 0)) / 100)) : null,
+      offer: Math.max(0, ...menu.map((f) => f.discount || 0)),
+      categories: [...new Set(menu.map((f) => f.category))].slice(0, 3),
+    };
+  }));
   res.json({ success: true, data });
 }));
 

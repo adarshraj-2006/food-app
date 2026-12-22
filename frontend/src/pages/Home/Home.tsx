@@ -4,6 +4,7 @@ import Header from '../../components/Header/Header';
 import ExploreMenu from '../../components/ExploreMenu/ExploreMenu';
 import Restaurants from '../../components/Restaurants/Restaurants';
 import Announcement from '../../components/Announcement/Announcement';
+import BrowseDishes from '../../components/ExploreMenu/BrowseDishes';
 import FoodDisplay from '../../components/FoodDisplay/FoodDisplay';
 import FoodSection from '../../components/FoodSection/FoodSection';
 import OffersCarousel from '../../components/OffersCarousel/OffersCarousel';
@@ -52,7 +53,7 @@ const Home = () => {
 
               <section id="menu">
                 <ExploreMenu category={category} setCategory={setCategory} />
-                {category.toLowerCase() !== "all" && <FoodSection title={category} items={food_list.filter((f: any) => f.category === category)} />}
+                <BrowseDishes category={category} />
               </section>
 
               <div className="space-y-4">
