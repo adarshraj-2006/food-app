@@ -18,7 +18,10 @@ const loginUser = async (req, res) => {
         if (typeof email !== "string" || typeof password !== "string") {
             return errorResponse(res, "Email and password are required", 400);
         }
-        const user = await userModel.findOne({ email });
+        // exact match first, then ignore capital letters (phones often capitalise the first one)
+        const cleanEmail = email.trim();
+        const user = await userModel.findOne({ email: cleanEmail }) ||
+            await userModel.findOne({ email: cleanEmail }).collation({ locale: "en", strength: 2 });
 
         if (!user) {
             return errorResponse(res, "User doesn't exist", 404);

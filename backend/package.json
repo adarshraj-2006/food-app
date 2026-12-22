@@ -6,7 +6,8 @@
   "scripts": {
     "server": "nodemon server.js",
     "start": "node server.js",
-    "make-admin": "node makeAdmin.js"
+    "make-admin": "node makeAdmin.js",
+    "reset-admin": "node resetAdmin.js"
   },
   "engines": {
     "node": ">=18.0.0"

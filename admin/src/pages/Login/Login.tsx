@@ -32,7 +32,7 @@ const Login = () => {
         try {
             const loginData = {
                 email: data.email.trim(),
-                password: data.password.trim()
+                password: data.password
             };
             console.log("Attempting login at:", import.meta.env.VITE_API_BASE_URL);
             const response = await loginAdmin(loginData);
