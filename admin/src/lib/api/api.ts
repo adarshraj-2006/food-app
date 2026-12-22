@@ -18,3 +18,14 @@ api.interceptors.request.use((config) => {
     }
     return config;
 });
+
+// An expired or invalid token sends the admin back to the login page
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response?.status === 401 && error.config?.headers?.token) {
+            localStorage.removeItem("token");
+        }
+        return Promise.reject(error);
+    }
+);

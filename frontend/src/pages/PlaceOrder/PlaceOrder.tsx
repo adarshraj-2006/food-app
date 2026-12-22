@@ -4,9 +4,10 @@ import axios from 'axios';
 import './PlaceOrder.css';
 import MainLayout from '../../components/layout/MainLayout/MainLayout';
 import { useStore } from '../../context/StoreContext';
+import { DELIVERY_CHARGE, PLATFORM_FEE } from '../../config';
 
 const PlaceOrder = () => {
-  const { getTotalCartAmount, token, food_list, cartItems, url } = useStore();
+  const { getTotalCartAmount, token, food_list, cartItems, setCartItems, isCartReady, url } = useStore();
   const navigate = useNavigate();
 
   const [data, setData] = useState({
@@ -21,97 +22,114 @@ const PlaceOrder = () => {
     phone: ""
   });
 
+  const [saved, setSaved] = useState([]);
+  const [saveAddress, setSaveAddress] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    axios.get(url + "/api/user/addresses", { headers: { token } })
+      .then((response) => setSaved(response.data.data || []))
+      .catch((error) => console.log(error));
+  }, [token]);
+
+  const useSaved = (address) => {
+    const { _id, ...fields } = address;
+    setData(fields);
+  };
+
   const onChangeHandler = (event) => {
     const name = event.target.name;
     const value = event.target.value;
     setData(data => ({ ...data, [name]: value }));
   }
 
+  const [isPaying, setIsPaying] = useState(false);
+
   const placeOrder = async (event) => {
     event.preventDefault();
-    let orderItems = [];
-    food_list.map((item) => {
-      if (cartItems[item._id] > 0) {
-        let itemInfo = item;
-        itemInfo["quantity"] = cartItems[item._id];
-        orderItems.push(itemInfo);
-      }
-    });
+    const items = food_list
+      .filter((item) => cartItems[item._id] > 0)
+      .map((item) => ({ _id: item._id, quantity: cartItems[item._id] }));
 
-    let orderData = {
-      address: data,
-      items: orderItems,
-      amount: getTotalCartAmount() + 2, // Check consistency with backend logic regarding delivery fees
-    };
-
+    setIsPaying(true);
     try {
-      let response = await axios.post(url + "/api/order/place", orderData, { headers: { token } });
-      if (response.data.success) {
-        const { session_url, order_id, amount, currency, db_order_id } = response.data.data;
-
-        // Razorpay Integration
-        const options = {
-          key: import.meta.env.VITE_RAZORPAY_KEY_ID,
-          amount: amount,
-          currency: currency,
-          name: "Tomato",
-          description: "Food Delivery Order",
-          order_id: order_id, // Razorpay Order ID
-          handler: async function (response) {
-            console.log(response);
-            try {
-              const verifyResponse = await axios.post(url + "/api/order/verify", {
-                orderId: db_order_id,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-                success: "true"
-              });
-              if (verifyResponse.data.success) {
-                navigate("/user/orders");
-              } else {
-                navigate("/");
-              }
-            } catch (error) {
-              console.log(error);
-              navigate("/");
-            }
-          },
-          prefill: {
-            name: `${data.firstName} ${data.lastName}`,
-            email: data.email,
-            contact: data.phone
-          },
-          theme: {
-            color: "#ef4444"
-          }
-        };
-
-        const rzp1 = new (window as any).Razorpay(options);
-        rzp1.on('payment.failed', function (response) {
-          alert(response.error.description);
-        });
-        rzp1.open();
-
-      } else {
-        alert("Error placing order");
+      if (saveAddress) {
+        // a failure to save the address must not block the payment
+        await axios.post(url + "/api/user/addresses/add", { address: data }, { headers: { token } })
+          .catch((error) => console.log(error));
       }
+      const response = await axios.post(url + "/api/order/place", { address: data, items }, { headers: { token } });
+      if (!response.data.success) {
+        alert(response.data.message || "Error placing order");
+        return;
+      }
+      const { key_id, order_id, amount, currency, db_order_id, total } = response.data.data;
+
+      // Razorpay Integration
+      const options = {
+        key: key_id,
+        amount,
+        currency,
+        name: "Tomato",
+        description: "Food Delivery Order",
+        order_id,
+        handler: async function (payment) {
+          try {
+            await axios.post(url + "/api/order/verify", {
+              orderId: db_order_id,
+              razorpay_payment_id: payment.razorpay_payment_id,
+              razorpay_signature: payment.razorpay_signature
+            }, { headers: { token } });
+            setCartItems({});
+            navigate("/order-confirmation", {
+              replace: true,
+              state: {
+                orderId: db_order_id,
+                total,
+                paymentMethod: "Razorpay",
+                address: `${data.street}, ${data.city}`
+              }
+            });
+          } catch (error) {
+            console.log(error);
+            alert("We could not confirm your payment. If money was taken, contact support with payment ID " + payment.razorpay_payment_id);
+          }
+        },
+        prefill: {
+          name: `${data.firstName} ${data.lastName}`,
+          email: data.email,
+          contact: data.phone
+        },
+        theme: {
+          color: "#ef4444"
+        }
+      };
+
+      const rzp1 = new (window as any).Razorpay(options);
+      rzp1.on('payment.failed', function (failure) {
+        alert(failure.error.description);
+      });
+      rzp1.open();
     } catch (error) {
       console.log(error);
+      alert(error.response?.data?.message || "Error placing order");
+    } finally {
+      setIsPaying(false);
     }
   }
 
   const subtotal = getTotalCartAmount();
-  const deliveryFee = subtotal === 0 ? 0 : 2;
-  const total = subtotal + deliveryFee;
+  const deliveryFee = subtotal === 0 ? 0 : DELIVERY_CHARGE;
+  const platformFee = subtotal === 0 ? 0 : PLATFORM_FEE;
+  const total = subtotal + deliveryFee + platformFee;
 
   useEffect(() => {
     if (!token) {
-      navigate('/cart');
-    } else if (getTotalCartAmount() === 0) {
+      navigate('/login', { replace: true, state: { from: { pathname: '/place-order' } } });
+    } else if (isCartReady && Object.keys(cartItems).length === 0) {
       navigate('/cart');
     }
-  }, [token]);
+  }, [token, isCartReady]);
 
   return (
     <MainLayout>
@@ -119,6 +137,16 @@ const PlaceOrder = () => {
         {/* ====== Left Side: Delivery Information ====== */}
         <div className="place-order-left">
           <p className="title">Delivery Information</p>
+
+          {saved.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-4">
+              {saved.map((a) => (
+                <button type="button" key={a._id} onClick={() => useSaved(a)} className="px-3 py-2 rounded-lg border border-neutral-300 text-sm">
+                  {a.street}, {a.city}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Name fields */}
           <div className="multifields">
@@ -142,6 +170,11 @@ const PlaceOrder = () => {
           </div>
 
           <input required name='phone' onChange={onChangeHandler} value={data.phone} type="text" placeholder="Phone" />
+
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} style={{ width: "auto", margin: 0 }} />
+            Save this address
+          </label>
         </div>
 
         {/* ====== Right Side: Cart Totals ====== */}
@@ -151,22 +184,28 @@ const PlaceOrder = () => {
 
             <div className="cart-total-details">
               <p>Subtotal</p>
-              <p>${subtotal}</p>
+              <p>₹{subtotal}</p>
             </div>
             <hr />
 
             <div className="cart-total-details">
               <p>Delivery Fee</p>
-              <p>${deliveryFee}</p>
+              <p>₹{deliveryFee}</p>
+            </div>
+            <hr />
+
+            <div className="cart-total-details">
+              <p>Platform Fee</p>
+              <p>₹{platformFee}</p>
             </div>
             <hr />
 
             <div className="cart-total-details">
               <p>Total</p>
-              <p>${total}</p>
+              <p>₹{total}</p>
             </div>
 
-            <button type="submit">PROCEED TO PAYMENT</button>
+            <button type="submit" disabled={isPaying}>{isPaying ? "PLEASE WAIT..." : "PROCEED TO PAYMENT"}</button>
           </div>
         </div>
       </form>

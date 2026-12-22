@@ -1,9 +1,13 @@
+import mongoose from "mongoose";
 import userModel from "../models/userModel.js";
 import { successResponse, errorResponse } from "../utils/response.js";
 
 // add items to user cart
 const addToCart = async (req, res) => {
     try {
+        if (!mongoose.isValidObjectId(req.body.itemId)) {
+            return errorResponse(res, "Invalid item", 400);
+        }
         let userData = await userModel.findById(req.body.userId);
         if (!userData) {
             return errorResponse(res, "User not found", 404);
@@ -26,6 +30,9 @@ const addToCart = async (req, res) => {
 // remove items from user cart
 const removeFromCart = async (req, res) => {
     try {
+        if (!mongoose.isValidObjectId(req.body.itemId)) {
+            return errorResponse(res, "Invalid item", 400);
+        }
         let userData = await userModel.findById(req.body.userId);
         if (!userData) {
             return errorResponse(res, "User not found", 404);
@@ -57,4 +64,25 @@ const getCart = async (req, res) => {
     }
 }
 
-export { addToCart, removeFromCart, getCart };
+// add the items picked before login to the saved cart
+const mergeCart = async (req, res) => {
+    try {
+        const userData = await userModel.findById(req.userId);
+        if (!userData) {
+            return errorResponse(res, "User not found", 404);
+        }
+        const cartData = userData.cartData || {};
+        for (const [itemId, quantity] of Object.entries(req.body.items || {})) {
+            if (mongoose.isValidObjectId(itemId) && Number.isInteger(quantity) && quantity > 0) {
+                cartData[itemId] = Math.min((cartData[itemId] || 0) + quantity, 50);
+            }
+        }
+        await userModel.findByIdAndUpdate(req.userId, { cartData });
+        return successResponse(res, "Cart Merged", cartData);
+    } catch (error) {
+        console.log(error);
+        return errorResponse(res, "Error merging cart");
+    }
+}
+
+export { addToCart, removeFromCart, getCart, mergeCart };

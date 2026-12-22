@@ -11,8 +11,8 @@ const Login = () => {
     const navigate = useNavigate();
 
     const [data, setData] = useState({
-        email: "official.adarsh2006@gmail.com",
-        password: "test1@1234",
+        email: "",
+        password: "",
     });
 
     const [loading, setLoading] = useState(false);
@@ -38,8 +38,7 @@ const Login = () => {
             const response = await loginAdmin(loginData);
             clearTimeout(timer);
             setSlowServer(false);
-            console.log("Login Response:", response);
-
+            
             if (response.success) {
                 const isAdmin = response.data.isAdmin ?? response.data.user?.isAdmin;
 

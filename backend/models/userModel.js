@@ -6,7 +6,11 @@ const userSchema = new mongoose.Schema({
     password: { type: String, required: true },
     cartData: { type: Object, default: {} },
     isAdmin: { type: Boolean, default: false },
-    isVerified: { type: Boolean, default: false }
+    isVerified: { type: Boolean, default: false },
+    addresses: [{
+        firstName: String, lastName: String, email: String, street: String, city: String,
+        state: String, zipcode: String, country: String, phone: String
+    }]
 }, { minimize: false });
 
 const userModel = mongoose.models.user || mongoose.model("user", userSchema);

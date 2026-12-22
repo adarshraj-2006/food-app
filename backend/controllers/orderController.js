@@ -1,30 +1,66 @@
+import mongoose from "mongoose";
+import foodModel from "../models/foodModel.js";
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
 import { createRazorpayOrder } from "../services/razorpayService.js";
 import { successResponse, errorResponse } from "../utils/response.js";
-import { FRONTEND_URL } from "../config/constants.js";
+import { DELIVERY_CHARGE, PLATFORM_FEE, ORDER_STATUSES } from "../config/constants.js";
 import crypto from "crypto";
 
 // place order from frontend
+// The browser only says which dishes and how many. Prices come from the database.
 const placeOrder = async (req, res) => {
     try {
+        const { items, address } = req.body;
+
+        if (!Array.isArray(items) || items.length === 0 || !address || typeof address !== "object") {
+            return errorResponse(res, "Items and address are required", 400);
+        }
+
+        const valid = items.every((item) =>
+            item && mongoose.isValidObjectId(item._id) &&
+            Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 50);
+        if (!valid) {
+            return errorResponse(res, "Invalid items in order", 400);
+        }
+
+        const foods = await foodModel.find({ _id: { $in: items.map((item) => item._id) } });
+        const orderItems = [];
+        for (const item of items) {
+            const food = foods.find((f) => String(f._id) === String(item._id));
+            if (!food) {
+                return errorResponse(res, "A dish in your cart is no longer available", 400);
+            }
+            orderItems.push({
+                _id: String(food._id),
+                name: food.name,
+                price: food.price,
+                image: food.image,
+                quantity: item.quantity
+            });
+        }
+
+        const subtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        const amount = subtotal + DELIVERY_CHARGE + PLATFORM_FEE;
+
+        const razorpayOrder = await createRazorpayOrder(amount);
+
         const newOrder = new orderModel({
-            userId: req.body.userId,
-            items: req.body.items,
-            amount: req.body.amount,
-            address: req.body.address
+            userId: req.userId,
+            items: orderItems,
+            amount,
+            address,
+            razorpayOrderId: razorpayOrder.id
         });
-
         await newOrder.save();
-        await userModel.findByIdAndUpdate(req.body.userId, { cartData: {} });
 
-        const razorpayOrder = await createRazorpayOrder(req.body.amount);
-
-        return successResponse(res, "Order Placed", {
+        return successResponse(res, "Order Created", {
+            key_id: process.env.RAZORPAY_KEY_ID,
             order_id: razorpayOrder.id,
             amount: razorpayOrder.amount,
             currency: razorpayOrder.currency,
-            db_order_id: newOrder._id
+            db_order_id: newOrder._id,
+            total: amount
         }, 201);
 
     } catch (error) {
@@ -33,25 +69,35 @@ const placeOrder = async (req, res) => {
     }
 }
 
+// confirm a payment made by the logged-in user
 const verifyOrder = async (req, res) => {
-    const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature, success } = req.body;
+    const { orderId, razorpay_payment_id, razorpay_signature } = req.body;
     try {
-        if (success === "true") {
-            const hmac = crypto.createHmac("sha256", process.env.RAZORPAY_KEY_SECRET);
-            hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
-            const generated_signature = hmac.digest("hex");
+        if (!mongoose.isValidObjectId(orderId) ||
+            typeof razorpay_payment_id !== "string" || typeof razorpay_signature !== "string") {
+            return errorResponse(res, "Invalid payment details", 400);
+        }
 
-            if (generated_signature === razorpay_signature) {
-                await orderModel.findByIdAndUpdate(orderId, { payment: true });
-                return successResponse(res, "Paid");
-            } else {
-                return errorResponse(res, "Invalid Signature", 400);
-            }
+        const order = await orderModel.findOne({ _id: orderId, userId: req.userId });
+        if (!order || !order.razorpayOrderId) {
+            return errorResponse(res, "Order not found", 404);
         }
-        else {
-            await orderModel.findByIdAndDelete(orderId);
-            return errorResponse(res, "Not Paid", 400);
+
+        // Use the Razorpay order id saved on this order, not one sent by the browser
+        const expected = crypto
+            .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+            .update(`${order.razorpayOrderId}|${razorpay_payment_id}`)
+            .digest("hex");
+
+        const a = Buffer.from(expected);
+        const b = Buffer.from(razorpay_signature);
+        if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+            return errorResponse(res, "Invalid Signature", 400);
         }
+
+        await orderModel.findByIdAndUpdate(orderId, { payment: true });
+        await userModel.findByIdAndUpdate(req.userId, { cartData: {} });
+        return successResponse(res, "Paid");
     } catch (error) {
         console.log(error);
         return errorResponse(res, "Error verifying order");
@@ -61,7 +107,7 @@ const verifyOrder = async (req, res) => {
 // user orders for frontend
 const userOrders = async (req, res) => {
     try {
-        const orders = await orderModel.find({ userId: req.body.userId });
+        const orders = await orderModel.find({ userId: req.userId, payment: true }).sort({ date: -1 });
         return successResponse(res, "Orders Fetched", orders);
     } catch (error) {
         console.log(error);
@@ -83,7 +129,11 @@ const listOrders = async (req, res) => {
 // api for updating order status
 const updateStatus = async (req, res) => {
     try {
-        await orderModel.findByIdAndUpdate(req.body.orderId, { status: req.body.status });
+        const { orderId, status } = req.body;
+        if (!mongoose.isValidObjectId(orderId) || !ORDER_STATUSES.includes(status)) {
+            return errorResponse(res, "Invalid order or status", 400);
+        }
+        await orderModel.findByIdAndUpdate(orderId, { status });
         return successResponse(res, "Status Updated");
     } catch (error) {
         console.log(error);

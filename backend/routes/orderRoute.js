@@ -6,7 +6,7 @@ import { placeOrder, verifyOrder, userOrders, listOrders, updateStatus } from ".
 const orderRouter = express.Router();
 
 orderRouter.post("/place", authMiddleware, placeOrder);
-orderRouter.post("/verify", verifyOrder);
+orderRouter.post("/verify", authMiddleware, verifyOrder);
 orderRouter.post("/userorders", authMiddleware, userOrders);
 
 // Admin only routes

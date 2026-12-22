@@ -19,11 +19,13 @@ const addFood = async (req, res) => {
 
         // Validate required fields
         if (!name || !description || !price || !category) {
+            fs.unlink(req.file.path, () => { });
             return errorResponse(res, "All fields are required", 400);
         }
 
         // Validate price
         if (isNaN(price) || Number(price) <= 0) {
+            fs.unlink(req.file.path, () => { });
             return errorResponse(res, "Price must be a positive number", 400);
         }
 
@@ -49,7 +51,6 @@ const addFood = async (req, res) => {
 const listFood = async (req, res) => {
     try {
         const food = await foodModel.find({});
-        console.log("my food:", food);
         return successResponse(res, "Food items fetched", food);
     } catch (error) {
         console.log(error);

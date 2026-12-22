@@ -81,7 +81,7 @@ const OrderConfirmation = () => {
                     Delivery Address
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    123 Main Street, Koramangala, Bangalore
+                    {orderData.address}
                   </p>
                 </div>
               </div>

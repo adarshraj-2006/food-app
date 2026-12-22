@@ -5,13 +5,16 @@ import validator from "validator";
 import { successResponse, errorResponse } from "../utils/response.js";
 
 const createToken = (id) => {
-    return jwt.sign({ id }, process.env.JWT_SECRET);
+    return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "7d" });
 }
 
 // login user
 const loginUser = async (req, res) => {
     const { email, password } = req.body;
     try {
+        if (typeof email !== "string" || typeof password !== "string") {
+            return errorResponse(res, "Email and password are required", 400);
+        }
         const user = await userModel.findOne({ email });
 
         if (!user) {
@@ -35,7 +38,6 @@ const loginUser = async (req, res) => {
                 isAdmin: Boolean(user.isAdmin)
             }
         };
-        console.log(`Login attempt for ${email}: isAdmin = ${user.isAdmin}`);
         return successResponse(res, "Login Successful", responseData);
 
     } catch (error) {
@@ -48,6 +50,9 @@ const loginUser = async (req, res) => {
 const registerUser = async (req, res) => {
     const { name, password, email } = req.body;
     try {
+        if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
+            return errorResponse(res, "Name, email and password are required", 400);
+        }
         // checking if user already exists
         const exists = await userModel.findOne({ email });
         if (exists) {
@@ -85,7 +90,7 @@ const registerUser = async (req, res) => {
 
 const listUsers = async (req, res) => {
     try {
-        const users = await userModel.find({});
+        const users = await userModel.find({}).select("-password -addresses");
         res.json({ success: true, data: users });
     } catch (error) {
         console.log(error);

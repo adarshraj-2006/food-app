@@ -1,17 +1,17 @@
 import { createContext, useState, useEffect, useContext } from "react";
 import axios from "axios";
+import { API_URL } from "../config";
 
 export const StoreContext = createContext(null);
 
 export const StoreContextProvider = (props) => {
-    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "";
-    const url = apiBaseUrl.replace(/\/$/, "");
-    console.log("Current API URL:", url);
+    const url = API_URL;
 
     const [food_list, setFoodList] = useState([]);
     const [cartItems, setCartItems] = useState({});
-    const [token, setToken] = useState("");
+    const [token, setToken] = useState(() => localStorage.getItem("token") || "");
     const [isLoading, setIsLoading] = useState(true);
+    const [isCartReady, setIsCartReady] = useState(false);
 
     // Add item to cart
     const addToCart = async (itemId) => {
@@ -96,6 +96,28 @@ export const StoreContextProvider = (props) => {
     }
 };
 
+    // Called after login or signup: keep the dishes picked as a guest
+    const startSession = async (newToken: string) => {
+        localStorage.setItem("token", newToken);
+        const guestCart = token ? {} : cartItems;
+        setToken(newToken);
+        localStorage.removeItem("cartItems");
+        try {
+            const response = await axios.post(url + "/api/cart/merge", { items: guestCart }, { headers: { token: newToken } });
+            setCartItems(response.data.data || {});
+        } catch (error) {
+            console.error("Error merging cart:", error);
+        }
+    };
+
+    const endSession = () => {
+        localStorage.removeItem("token");
+        localStorage.removeItem("authUser");
+        localStorage.removeItem("cartItems");
+        setToken("");
+        setCartItems({});
+    };
+
     // Initial load
     useEffect(() => {
         const loadData = async () => {
@@ -103,7 +125,6 @@ export const StoreContextProvider = (props) => {
 
             const savedToken = localStorage.getItem("token");
             if (savedToken) {
-                setToken(savedToken);
                 await loadCartData(savedToken);
             } else {
                 const savedCart = localStorage.getItem("cartItems");
@@ -113,7 +134,7 @@ export const StoreContextProvider = (props) => {
             }
         };
 
-        loadData();
+        loadData().finally(() => setIsCartReady(true));
     }, []);
 
     // Save cart locally if not logged in
@@ -148,6 +169,7 @@ export const StoreContextProvider = (props) => {
         url,
         food_list,
         isLoading,
+        isCartReady,
         fetchFoodList,
         cartItems,
         setCartItems,
@@ -156,7 +178,8 @@ export const StoreContextProvider = (props) => {
         getTotalCartAmount,
         getTotalItemCount,
         token,
-        setToken
+        startSession,
+        endSession
     };
 
     return (

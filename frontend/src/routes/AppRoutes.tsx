@@ -30,11 +30,6 @@ import UserWallet from "../pages/user/UserWallet";
 import UserSettings from "../pages/user/UserSettings";
 import OrderConfirmation from "../pages/OrderConfirmation";
 
-// Seller Pages
-import SellerDashboard from "../pages/seller/SellerDashboard";
-import SellerOverview from "../pages/seller/SellerOverview";
-import SellerMenuManagement from "../pages/seller/SellerMenuManagement";
-
 // Components
 import PlaceholderPage from "../components/PlaceholderPage/PlaceholderPage";
 
@@ -62,7 +57,7 @@ const AppRoutes = () => {
       <Route
         path="/user"
         element={
-          <ProtectedRoute role="user">
+          <ProtectedRoute>
             <UserDashboard />
           </ProtectedRoute>
         }
@@ -83,31 +78,11 @@ const AppRoutes = () => {
       <Route
         path="/order-confirmation"
         element={
-          <ProtectedRoute role="user">
+          <ProtectedRoute>
             <OrderConfirmation />
           </ProtectedRoute>
         }
       />
-
-      {/* Seller Protected Routes */}
-      <Route
-        path="/seller"
-        element={
-          <ProtectedRoute role="seller">
-            <SellerDashboard />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<SellerOverview />} />
-        <Route path="dashboard" element={<SellerOverview />} />
-        <Route path="profile" element={<PlaceholderPage title="Restaurant Profile" />} />
-        <Route path="menu" element={<SellerMenuManagement />} />
-        <Route path="orders" element={<PlaceholderPage title="Order Management" />} />
-        <Route path="earnings" element={<PlaceholderPage title="Earnings & Payouts" />} />
-        <Route path="reviews" element={<PlaceholderPage title="Customer Reviews" />} />
-        <Route path="offers" element={<PlaceholderPage title="Offers & Discounts" />} />
-        <Route path="settings" element={<PlaceholderPage title="Store Settings" />} />
-      </Route>
 
       {/* 404 */}
       <Route path="*" element={<NotFound />} />

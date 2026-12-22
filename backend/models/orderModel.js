@@ -6,7 +6,8 @@ const orderSchema = new mongoose.Schema({
     amount: { type: Number, required: true },
     address: { type: Object, required: true },
     status: { type: String, default: "Food Processing" },
-    date: { type: Date, default: Date.now() },
+    date: { type: Date, default: Date.now },
+    razorpayOrderId: { type: String },
     payment: { type: Boolean, default: false }
 });
 

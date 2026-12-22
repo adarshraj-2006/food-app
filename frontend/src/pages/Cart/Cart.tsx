@@ -1,8 +1,9 @@
 import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useStore } from '../../context/StoreContext';
+import { DELIVERY_CHARGE, PLATFORM_FEE } from '../../config';
 import MainLayout from '../../components/layout/MainLayout/MainLayout';
-import { Trash2, Plus, Minus, Ticket, MapPin, Clock, ArrowRight, ShoppingBag } from 'lucide-react';
+import { Trash2, Plus, Minus, Ticket, Clock, ArrowRight, ShoppingBag } from 'lucide-react';
 
 const Cart = () => {
   const { cartItems, food_list, addToCart, removeFromCart, getTotalCartAmount, url } = useStore();
@@ -20,8 +21,8 @@ const Cart = () => {
     }
   };
 
-  const deliveryFee = subtotal === 0 ? 0 : 40;
-  const platformFee = subtotal === 0 ? 0 : 5;
+  const deliveryFee = subtotal === 0 ? 0 : DELIVERY_CHARGE;
+  const platformFee = subtotal === 0 ? 0 : PLATFORM_FEE;
   const total = subtotal + deliveryFee + platformFee;
 
 
@@ -62,20 +63,6 @@ const Cart = () => {
         <div className="flex flex-col xl:flex-row gap-10">
           {/* Main Cart Content */}
           <div className="flex-1 space-y-8">
-            {/* Delivery Info Card */}
-            <div className="bg-white dark:bg-neutral-800 rounded-3xl p-6 border border-neutral-100 dark:border-neutral-700 shadow-sm flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-orange-50 dark:bg-orange-900/10 flex items-center justify-center text-orange-500">
-                  <MapPin size={24} />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-widest">Delivering to</p>
-                  <p className="font-bold text-neutral-800 dark:text-white">Home • 123 Main Street, Koramangala...</p>
-                </div>
-              </div>
-              <button className="text-red-500 font-bold text-sm hover:underline">Change</button>
-            </div>
-
             {/* Cart Items List */}
             <div className="bg-white dark:bg-neutral-800 rounded-[32px] overflow-hidden border border-neutral-100 dark:border-neutral-700 shadow-sm">
               <div className="p-8 border-b border-neutral-50 dark:border-neutral-700 bg-neutral-50/50 dark:bg-neutral-900/50 flex justify-between items-center">
@@ -196,7 +183,6 @@ const Cart = () => {
                   <span className="text-lg font-black text-neutral-900 dark:text-white uppercase tracking-tighter">Total Amount</span>
                   <div className="text-right">
                     <span className="text-2xl font-black text-red-500">₹{total}</span>
-                    <p className="text-[10px] font-bold text-green-500 uppercase tracking-widest">You Saved ₹40 on this order!</p>
                   </div>
                 </div>
               </div>

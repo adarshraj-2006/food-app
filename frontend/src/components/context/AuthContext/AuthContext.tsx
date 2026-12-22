@@ -1,239 +1,119 @@
+// AuthContext.jsx
+// Handles authentication state and actions
 
-import {
-    createContext,
-    useContext,
-    useEffect,
-    useState
-} from "react";
-
+import { createContext, useContext, useEffect, useState } from "react";
 import axios from "axios";
-
-const MatchUrl = (
-    import.meta.env.VITE_API_BASE_URL ||
-    "http://localhost:4000"
-).replace(/\/$/, "");
+import { useStore } from "../../../context/StoreContext";
+import { API_URL } from "../../../config";
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
+  const { token, startSession, endSession } = useStore();
+  // Read the saved user straight away so a page refresh does not look logged out
+  const [user, setUser] = useState(() => {
+    const storedUser = localStorage.getItem("authUser");
+    return storedUser && localStorage.getItem("token") ? JSON.parse(storedUser) : null;
+  });
+  const [isLoading, setIsLoading] = useState(false);
+  const [redirectPath, setRedirectPath] = useState(null);
 
-    const [user, setUser] = useState(null);
-    const [isLoading, setIsLoading] = useState(false);
-    const [isAuthReady, setIsAuthReady] = useState(false);
-
-    const [redirectPath, setRedirectPath] = useState(null);
-
-    // Restore previously stored user information
-    useEffect(() => {
-        try {
-            const storedUser = localStorage.getItem("authUser");
-            const token = localStorage.getItem("token");
-
-            if (storedUser && token) {
-                const parsedUser = JSON.parse(storedUser);
-                setUser(parsedUser);
-            } else {
-                localStorage.removeItem("authUser");
-                localStorage.removeItem("token");
-            }
-
-        } catch (error) {
-            console.error("Error restoring authentication:", error);
-
-            localStorage.removeItem("authUser");
-            localStorage.removeItem("token");
-
-            setUser(null);
-
-        } finally {
-            setIsAuthReady(true);
+  // Log out if the server says the saved token is no longer valid
+  useEffect(() => {
+    const id = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error.response?.status === 401 && error.config?.headers?.token) {
+          endSession();
+          setUser(null);
         }
-    }, []);
-
-    // Common function to create frontend user data
-    const createUserData = (loggedInUser, isAdmin = false) => {
-        return {
-            ...loggedInUser,
-
-            role: isAdmin ? "admin" : "user",
-
-            avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                loggedInUser.name || "User"
-            )}&background=f97316&color=fff`
-        };
-    };
-
-    // Login
-    const login = async (email, password) => {
-
-        setIsLoading(true);
-
-        try {
-            const response = await axios.post(
-                `${MatchUrl}/api/user/login`,
-                {
-                    email,
-                    password
-                }
-            );
-
-            if (!response.data.success) {
-                throw new Error(
-                    response.data.message || "Login failed"
-                );
-            }
-
-            const {
-                token,
-                user: loggedInUser,
-                isAdmin
-            } = response.data.data || {};
-
-            if (!token || !loggedInUser) {
-                throw new Error("Invalid login response from server");
-            }
-
-            const userData = createUserData(
-                loggedInUser,
-                isAdmin
-            );
-
-            localStorage.setItem("token", token);
-
-            localStorage.setItem(
-                "authUser",
-                JSON.stringify(userData)
-            );
-
-            setUser(userData);
-
-            console.log("Login successful:", userData);
-
-            return userData;
-
-        } catch (error) {
-
-            console.error("Login failed:", error);
-
-            const message =
-                error.response?.data?.message ||
-                error.message ||
-                "Login failed. Please try again.";
-
-            throw new Error(message);
-
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    // Signup
-    const signup = async (name, email, password) => {
-
-        setIsLoading(true);
-
-        try {
-            const response = await axios.post(
-                `${MatchUrl}/api/user/register`,
-                {
-                    name,
-                    email,
-                    password
-                }
-            );
-
-            if (!response.data.success) {
-                throw new Error(
-                    response.data.message || "Signup failed"
-                );
-            }
-
-            const {
-                token,
-                user: newUser
-            } = response.data.data || {};
-
-            if (!token || !newUser) {
-                throw new Error("Invalid signup response from server");
-            }
-
-            const userData = createUserData(newUser);
-
-            localStorage.setItem("token", token);
-
-            localStorage.setItem(
-                "authUser",
-                JSON.stringify(userData)
-            );
-
-            setUser(userData);
-
-            console.log("Signup successful:", userData);
-
-            return userData;
-
-        } catch (error) {
-
-            console.error("Signup failed:", error);
-
-            const message =
-                error.response?.data?.message ||
-                error.message ||
-                "Signup failed. Please try again.";
-
-            throw new Error(message);
-
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    // Logout
-    const logout = () => {
-
-        setUser(null);
-
-        localStorage.removeItem("authUser");
-        localStorage.removeItem("token");
-
-        setRedirectPath(null);
-    };
-
-    const value = {
-        user,
-
-        isAuthenticated: !!user,
-
-        isLoading,
-        isAuthReady,
-
-        redirectPath,
-        setRedirectPath,
-
-        login,
-        signup,
-        logout
-    };
-
-    return (
-        <AuthContext.Provider value={value}>
-            {children}
-        </AuthContext.Provider>
+        return Promise.reject(error);
+      }
     );
+    return () => axios.interceptors.response.eject(id);
+  }, [endSession]);
+
+  // Login
+  const login = async (email, password) => {
+    setIsLoading(true);
+
+    try {
+      const response = await axios.post(`${API_URL}/api/user/login`, { email, password });
+
+      if (response.data.success) {
+        const { token: newToken, user: loggedInUser, isAdmin } = response.data.data;
+        const userData = {
+          ...loggedInUser,
+          role: isAdmin ? "admin" : "user",
+          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(loggedInUser.name)}&background=f97316&color=fff`
+        };
+
+        await startSession(newToken);
+        localStorage.setItem("authUser", JSON.stringify(userData));
+        setUser(userData);
+      } else {
+        throw new Error(response.data.message);
+      }
+    } catch (error) {
+      console.error("Login failed:", error);
+      throw error.response ? error.response.data : error;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Signup
+  const signup = async (name, email, password) => {
+    setIsLoading(true);
+
+    try {
+      const response = await axios.post(`${API_URL}/api/user/register`, { name, email, password });
+
+      if (response.data.success) {
+        const { token: newToken, user: newUser } = response.data.data;
+        const userData = {
+          ...newUser,
+          role: "user",
+          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(newUser.name)}&background=f97316&color=fff`
+        };
+
+        await startSession(newToken);
+        localStorage.setItem("authUser", JSON.stringify(userData));
+        setUser(userData);
+      } else {
+        throw new Error(response.data.message);
+      }
+    } catch (error) {
+      console.error("Signup failed:", error);
+      throw error.response ? error.response.data : error;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Logout
+  const logout = () => {
+    setUser(null);
+    endSession();
+  };
+
+  const value = {
+    user,
+    isAuthenticated: !!user && !!token,
+    isLoading,
+    redirectPath,
+    setRedirectPath,
+    login,
+    signup,
+    logout,
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
-// Custom authentication hook
+// Hook
 export const useAuth = () => {
-
-    const context = useContext(AuthContext);
-
-    if (!context) {
-        throw new Error(
-            "useAuth must be used inside AuthProvider"
-        );
-    }
-
-    return context;
+  return useContext(AuthContext);
 };
 
 export default AuthContext;
