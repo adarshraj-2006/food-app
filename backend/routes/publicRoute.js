@@ -15,7 +15,7 @@ const handle = (fn) => async (req, res) => {
 };
 
 router.get("/restaurants", handle(async (req, res) => {
-  const sellers = await users.find({ isSeller: true, sellerApproved: true, isOpen: { $ne: false } }).lean();
+  const sellers = await users.find({ isSeller: true, sellerApproved: true, suspended: { $ne: true }, isOpen: { $ne: false } }).lean();
   const data = await Promise.all(sellers.map(async (s) => {
     const menu = await food.find({ sellerId: String(s._id), available: { $ne: false } }).lean();
     return {

@@ -30,6 +30,7 @@ const loginUser = async (req, res) => {
             return errorResponse(res, "Invalid credentials", 401);
         }
 
+        if (user.suspended) return errorResponse(res, "Your account is suspended", 403);
         const token = createToken(user._id);
         const responseData = {
             token,

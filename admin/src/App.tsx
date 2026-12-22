@@ -13,6 +13,7 @@ import AddItem from "./pages/AddItem/AddItem";
 import Users from "./pages/Users/Users";
 import People from "./pages/People/People";
 import Coupons from "./pages/Coupons";
+import Accounts from "./pages/Accounts";
 import Menu from "./pages/Menu";
 import Popups from "./pages/Popups/Popups";
 import Login from "./pages/Login/Login";
@@ -32,6 +33,7 @@ const AdminLayout = () => (
                     <Route path="/add-item" element={<AddItem />} />
                     <Route path="/people" element={<People />} />
                     <Route path="/coupons" element={<Coupons />} />
+                    <Route path="/accounts" element={<Accounts />} />
                     <Route path="/menu" element={<Menu />} />
                     <Route path="/popups" element={<Popups />} />
                     <Route path="/users" element={<Users />} />

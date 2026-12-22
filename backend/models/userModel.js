@@ -7,6 +7,7 @@ const userSchema = new mongoose.Schema({
     cartData: { type: Object, default: {} },
     isAdmin: { type: Boolean, default: false },
     isSeller: { type: Boolean, default: false },
+    suspended: { type: Boolean, default: false },
     sellerApproved: { type: Boolean, default: false },
     restaurantName: { type: String },
     phone: String,

@@ -1,20 +1,23 @@
 import jwt from "jsonwebtoken";
+import users from "../models/userModel.js";
 
-const authMiddleware = (req, res, next) => {
+const authMiddleware = async (req, res, next) => {
     const { token } = req.headers;
-    if (!token) {
-        return res.status(401).json({ success: false, message: "Not Authorized Login Again" });
-    }
+    if (!token) return res.status(401).json({ success: false, message: "Not Authorized Login Again" });
+    let id;
+    try { id = jwt.verify(token, process.env.JWT_SECRET).id; }
+    catch { return res.status(401).json({ success: false, message: "Session expired. Login again" }); }
     try {
-        const token_decode = jwt.verify(token, process.env.JWT_SECRET);
-        req.userId = token_decode.id;
-        // Also set req.body.userId for backward compatibility, ensuring req.body exists
+        // checked on every request, so a suspension takes effect at once
+        if (await users.exists({ _id: id, suspended: true }))
+            return res.status(403).json({ success: false, message: "Your account is suspended" });
+        req.userId = id;
         if (!req.body) req.body = {};
-        req.body.userId = token_decode.id;
+        req.body.userId = id;
         next();
     } catch (error) {
-        res.status(401).json({ success: false, message: "Session expired. Login again" });
+        console.log(error);
+        res.status(500).json({ success: false, message: "Internal Server Error" });
     }
-}
-
+};
 export default authMiddleware;
