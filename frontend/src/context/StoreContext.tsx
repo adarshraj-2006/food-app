@@ -74,17 +74,27 @@ export const StoreContextProvider = (props) => {
     };
 
     // Load cart from backend
-    const loadCartData = async (token) => {
-        try {
-            const response = await axios.get(
-                url + "/api/cart/get",
-                { headers: { token } }
-            );
+    const loadCartData = async (savedToken: string) => {
+    try {
+        const response = await axios.get(
+            `${url}/api/cart/get`,
+            {
+                headers: {
+                    token: savedToken
+                }
+            }
+        );
+
+        if (response.data.success) {
             setCartItems(response.data.data || {});
-        } catch (error) {
-            console.error("Error loading cart:", error);
+        } else {
+            console.error("Cart API error:", response.data.message);
         }
-    };
+
+    } catch (error) {
+        console.error("Error loading cart:", error);
+    }
+};
 
     // Initial load
     useEffect(() => {

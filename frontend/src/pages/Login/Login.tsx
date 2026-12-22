@@ -33,31 +33,84 @@ const Login = () => {
     setError("");
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  
+const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
     setError("");
 
     try {
-      if (authMode === "login") {
-        await login(formData.email || formData.phone, formData.password);
-      } else {
-        const name = role === "seller" ? formData.businessName : formData.name;
-        const identifier = method === "email" ? formData.email : formData.phone;
+        if (authMode === "login") {
 
-        if (!name) {
-          setError(role === "seller" ? "Business Name is required" : "Name is required");
-          return;
+            await login(
+                formData.email,
+                formData.password
+            );
+
+        } else {
+
+            // Current backend registration supports customer/user
+            if (role === "seller") {
+                setError(
+                    "Seller registration is not configured in the backend yet."
+                );
+                return;
+            }
+
+            const name = formData.name.trim();
+
+            const identifier =
+                method === "email"
+                    ? formData.email.trim()
+                    : formData.phone.trim();
+
+            if (!name) {
+                setError("Name is required");
+                return;
+            }
+
+            if (method === "phone") {
+                setError(
+                    "Phone registration is not supported by the current backend."
+                );
+                return;
+            }
+
+            await signup(
+                name,
+                identifier,
+                formData.password
+            );
         }
 
-        // Note: useAuth signup currently expects (name, email, password)
-        // We'll pass the identifier (email/phone) to the email field for now
-        await signup(name, identifier, formData.password);
-      }
-      navigate(from, { replace: true });
-    } catch (err: any) {
-      setError(err.message || "Something went wrong. Please try again.");
+        navigate(from, { replace: true });
+
+    } catch (err: unknown) {
+
+        const message =
+            err instanceof Error
+                ? err.message
+                : "Something went wrong. Please try again.";
+
+        if (
+            authMode === "login" &&
+            message.toLowerCase().includes("user not found")
+        ) {
+            setAuthMode("signup");
+            setRole("customer");
+            setMethod("email");
+
+            setError(
+                "Account not found. Please create an account."
+            );
+
+            return;
+        }
+
+        setError(message);
     }
-  };
+};
+
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-neutral-950 flex items-center justify-center p-4 md:p-8 font-sans transition-colors duration-300">

@@ -1,0 +1,1295 @@
+diff --git a/admin/src/lib/api/api.ts b/admin/src/lib/api/api.ts
+index e84e2bb..e209dd7 100644
+--- a/admin/src/lib/api/api.ts
++++ b/admin/src/lib/api/api.ts
+@@ -17,4 +17,15 @@ api.interceptors.request.use((config) => {
+         config.headers.token = token;
+     }
+     return config;
+-});
+\ No newline at end of file
++});
++
++// An expired or invalid token sends the admin back to the login page
++api.interceptors.response.use(
++    (response) => response,
++    (error) => {
++        if (error.response?.status === 401 && error.config?.headers?.token) {
++            localStorage.removeItem("token");
++        }
++        return Promise.reject(error);
++    }
++);
+diff --git a/admin/src/pages/Login/Login.tsx b/admin/src/pages/Login/Login.tsx
+index 48f7ca2..ebd473e 100644
+--- a/admin/src/pages/Login/Login.tsx
++++ b/admin/src/pages/Login/Login.tsx
+@@ -11,8 +11,8 @@ const Login = () => {
+     const navigate = useNavigate();
+ 
+     const [data, setData] = useState({
+-        email: "official.adarsh2006@gmail.com",
+-        password: "test1@1234",
++        email: "",
++        password: "",
+     });
+ 
+     const [loading, setLoading] = useState(false);
+@@ -38,8 +38,7 @@ const Login = () => {
+             const response = await loginAdmin(loginData);
+             clearTimeout(timer);
+             setSlowServer(false);
+-            console.log("Login Response:", response);
+-
++            
+             if (response.success) {
+                 const isAdmin = response.data.isAdmin ?? response.data.user?.isAdmin;
+ 
+diff --git a/backend/config/constants.js b/backend/config/constants.js
+index 9f8c247..67fd7c0 100644
+--- a/backend/config/constants.js
++++ b/backend/config/constants.js
+@@ -1,3 +1,5 @@
+ export const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
+-export const EXCHANGE_RATE = 80;
+-export const DELIVERY_CHARGE = 2;
++// All prices are in rupees
++export const DELIVERY_CHARGE = 40;
++export const PLATFORM_FEE = 5;
++export const ORDER_STATUSES = ["Food Processing", "Out for Delivery", "Delivered", "Cancelled"];
+diff --git a/backend/controllers/cartController.js b/backend/controllers/cartController.js
+index b52a6a3..b03a451 100644
+--- a/backend/controllers/cartController.js
++++ b/backend/controllers/cartController.js
+@@ -1,9 +1,13 @@
++import mongoose from "mongoose";
+ import userModel from "../models/userModel.js";
+ import { successResponse, errorResponse } from "../utils/response.js";
+ 
+ // add items to user cart
+ const addToCart = async (req, res) => {
+     try {
++        if (!mongoose.isValidObjectId(req.body.itemId)) {
++            return errorResponse(res, "Invalid item", 400);
++        }
+         let userData = await userModel.findById(req.body.userId);
+         if (!userData) {
+             return errorResponse(res, "User not found", 404);
+@@ -26,6 +30,9 @@ const addToCart = async (req, res) => {
+ // remove items from user cart
+ const removeFromCart = async (req, res) => {
+     try {
++        if (!mongoose.isValidObjectId(req.body.itemId)) {
++            return errorResponse(res, "Invalid item", 400);
++        }
+         let userData = await userModel.findById(req.body.userId);
+         if (!userData) {
+             return errorResponse(res, "User not found", 404);
+@@ -57,4 +64,25 @@ const getCart = async (req, res) => {
+     }
+ }
+ 
+-export { addToCart, removeFromCart, getCart };
++// add the items picked before login to the saved cart
++const mergeCart = async (req, res) => {
++    try {
++        const userData = await userModel.findById(req.userId);
++        if (!userData) {
++            return errorResponse(res, "User not found", 404);
++        }
++        const cartData = userData.cartData || {};
++        for (const [itemId, quantity] of Object.entries(req.body.items || {})) {
++            if (mongoose.isValidObjectId(itemId) && Number.isInteger(quantity) && quantity > 0) {
++                cartData[itemId] = Math.min((cartData[itemId] || 0) + quantity, 50);
++            }
++        }
++        await userModel.findByIdAndUpdate(req.userId, { cartData });
++        return successResponse(res, "Cart Merged", cartData);
++    } catch (error) {
++        console.log(error);
++        return errorResponse(res, "Error merging cart");
++    }
++}
++
++export { addToCart, removeFromCart, getCart, mergeCart };
+diff --git a/backend/controllers/foodController.js b/backend/controllers/foodController.js
+index f0e7a98..9054682 100644
+--- a/backend/controllers/foodController.js
++++ b/backend/controllers/foodController.js
+@@ -19,11 +19,13 @@ const addFood = async (req, res) => {
+ 
+         // Validate required fields
+         if (!name || !description || !price || !category) {
++            fs.unlink(req.file.path, () => { });
+             return errorResponse(res, "All fields are required", 400);
+         }
+ 
+         // Validate price
+         if (isNaN(price) || Number(price) <= 0) {
++            fs.unlink(req.file.path, () => { });
+             return errorResponse(res, "Price must be a positive number", 400);
+         }
+ 
+@@ -49,7 +51,6 @@ const addFood = async (req, res) => {
+ const listFood = async (req, res) => {
+     try {
+         const food = await foodModel.find({});
+-        console.log("my food:", food);
+         return successResponse(res, "Food items fetched", food);
+     } catch (error) {
+         console.log(error);
+diff --git a/backend/controllers/orderController.js b/backend/controllers/orderController.js
+index 1c1c83f..4a8f006 100644
+--- a/backend/controllers/orderController.js
++++ b/backend/controllers/orderController.js
+@@ -1,30 +1,66 @@
++import mongoose from "mongoose";
++import foodModel from "../models/foodModel.js";
+ import orderModel from "../models/orderModel.js";
+ import userModel from "../models/userModel.js";
+ import { createRazorpayOrder } from "../services/razorpayService.js";
+ import { successResponse, errorResponse } from "../utils/response.js";
+-import { FRONTEND_URL } from "../config/constants.js";
++import { DELIVERY_CHARGE, PLATFORM_FEE, ORDER_STATUSES } from "../config/constants.js";
+ import crypto from "crypto";
+ 
+ // place order from frontend
++// The browser only says which dishes and how many. Prices come from the database.
+ const placeOrder = async (req, res) => {
+     try {
++        const { items, address } = req.body;
++
++        if (!Array.isArray(items) || items.length === 0 || !address || typeof address !== "object") {
++            return errorResponse(res, "Items and address are required", 400);
++        }
++
++        const valid = items.every((item) =>
++            item && mongoose.isValidObjectId(item._id) &&
++            Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 50);
++        if (!valid) {
++            return errorResponse(res, "Invalid items in order", 400);
++        }
++
++        const foods = await foodModel.find({ _id: { $in: items.map((item) => item._id) } });
++        const orderItems = [];
++        for (const item of items) {
++            const food = foods.find((f) => String(f._id) === String(item._id));
++            if (!food) {
++                return errorResponse(res, "A dish in your cart is no longer available", 400);
++            }
++            orderItems.push({
++                _id: String(food._id),
++                name: food.name,
++                price: food.price,
++                image: food.image,
++                quantity: item.quantity
++            });
++        }
++
++        const subtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
++        const amount = subtotal + DELIVERY_CHARGE + PLATFORM_FEE;
++
++        const razorpayOrder = await createRazorpayOrder(amount);
++
+         const newOrder = new orderModel({
+-            userId: req.body.userId,
+-            items: req.body.items,
+-            amount: req.body.amount,
+-            address: req.body.address
++            userId: req.userId,
++            items: orderItems,
++            amount,
++            address,
++            razorpayOrderId: razorpayOrder.id
+         });
+-
+         await newOrder.save();
+-        await userModel.findByIdAndUpdate(req.body.userId, { cartData: {} });
+-
+-        const razorpayOrder = await createRazorpayOrder(req.body.amount);
+ 
+-        return successResponse(res, "Order Placed", {
++        return successResponse(res, "Order Created", {
++            key_id: process.env.RAZORPAY_KEY_ID,
+             order_id: razorpayOrder.id,
+             amount: razorpayOrder.amount,
+             currency: razorpayOrder.currency,
+-            db_order_id: newOrder._id
++            db_order_id: newOrder._id,
++            total: amount
+         }, 201);
+ 
+     } catch (error) {
+@@ -33,25 +69,35 @@ const placeOrder = async (req, res) => {
+     }
+ }
+ 
++// confirm a payment made by the logged-in user
+ const verifyOrder = async (req, res) => {
+-    const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature, success } = req.body;
++    const { orderId, razorpay_payment_id, razorpay_signature } = req.body;
+     try {
+-        if (success === "true") {
+-            const hmac = crypto.createHmac("sha256", process.env.RAZORPAY_KEY_SECRET);
+-            hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
+-            const generated_signature = hmac.digest("hex");
+-
+-            if (generated_signature === razorpay_signature) {
+-                await orderModel.findByIdAndUpdate(orderId, { payment: true });
+-                return successResponse(res, "Paid");
+-            } else {
+-                return errorResponse(res, "Invalid Signature", 400);
+-            }
++        if (!mongoose.isValidObjectId(orderId) ||
++            typeof razorpay_payment_id !== "string" || typeof razorpay_signature !== "string") {
++            return errorResponse(res, "Invalid payment details", 400);
+         }
+-        else {
+-            await orderModel.findByIdAndDelete(orderId);
+-            return errorResponse(res, "Not Paid", 400);
++
++        const order = await orderModel.findOne({ _id: orderId, userId: req.userId });
++        if (!order || !order.razorpayOrderId) {
++            return errorResponse(res, "Order not found", 404);
+         }
++
++        // Use the Razorpay order id saved on this order, not one sent by the browser
++        const expected = crypto
++            .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
++            .update(`${order.razorpayOrderId}|${razorpay_payment_id}`)
++            .digest("hex");
++
++        const a = Buffer.from(expected);
++        const b = Buffer.from(razorpay_signature);
++        if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
++            return errorResponse(res, "Invalid Signature", 400);
++        }
++
++        await orderModel.findByIdAndUpdate(orderId, { payment: true });
++        await userModel.findByIdAndUpdate(req.userId, { cartData: {} });
++        return successResponse(res, "Paid");
+     } catch (error) {
+         console.log(error);
+         return errorResponse(res, "Error verifying order");
+@@ -61,7 +107,7 @@ const verifyOrder = async (req, res) => {
+ // user orders for frontend
+ const userOrders = async (req, res) => {
+     try {
+-        const orders = await orderModel.find({ userId: req.body.userId });
++        const orders = await orderModel.find({ userId: req.userId, payment: true }).sort({ date: -1 });
+         return successResponse(res, "Orders Fetched", orders);
+     } catch (error) {
+         console.log(error);
+@@ -83,7 +129,11 @@ const listOrders = async (req, res) => {
+ // api for updating order status
+ const updateStatus = async (req, res) => {
+     try {
+-        await orderModel.findByIdAndUpdate(req.body.orderId, { status: req.body.status });
++        const { orderId, status } = req.body;
++        if (!mongoose.isValidObjectId(orderId) || !ORDER_STATUSES.includes(status)) {
++            return errorResponse(res, "Invalid order or status", 400);
++        }
++        await orderModel.findByIdAndUpdate(orderId, { status });
+         return successResponse(res, "Status Updated");
+     } catch (error) {
+         console.log(error);
+diff --git a/backend/controllers/userController.js b/backend/controllers/userController.js
+index 0a3ab09..3737204 100644
+--- a/backend/controllers/userController.js
++++ b/backend/controllers/userController.js
+@@ -5,13 +5,16 @@ import validator from "validator";
+ import { successResponse, errorResponse } from "../utils/response.js";
+ 
+ const createToken = (id) => {
+-    return jwt.sign({ id }, process.env.JWT_SECRET);
++    return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "7d" });
+ }
+ 
+ // login user
+ const loginUser = async (req, res) => {
+     const { email, password } = req.body;
+     try {
++        if (typeof email !== "string" || typeof password !== "string") {
++            return errorResponse(res, "Email and password are required", 400);
++        }
+         const user = await userModel.findOne({ email });
+ 
+         if (!user) {
+@@ -35,7 +38,6 @@ const loginUser = async (req, res) => {
+                 isAdmin: Boolean(user.isAdmin)
+             }
+         };
+-        console.log(`Login attempt for ${email}: isAdmin = ${user.isAdmin}`);
+         return successResponse(res, "Login Successful", responseData);
+ 
+     } catch (error) {
+@@ -48,6 +50,9 @@ const loginUser = async (req, res) => {
+ const registerUser = async (req, res) => {
+     const { name, password, email } = req.body;
+     try {
++        if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
++            return errorResponse(res, "Name, email and password are required", 400);
++        }
+         // checking if user already exists
+         const exists = await userModel.findOne({ email });
+         if (exists) {
+@@ -85,7 +90,7 @@ const registerUser = async (req, res) => {
+ 
+ const listUsers = async (req, res) => {
+     try {
+-        const users = await userModel.find({});
++        const users = await userModel.find({}).select("-password");
+         res.json({ success: true, data: users });
+     } catch (error) {
+         console.log(error);
+diff --git a/backend/middleware/adminAuth.js b/backend/middleware/adminAuth.js
+index 69d0cd8..fb88036 100644
+--- a/backend/middleware/adminAuth.js
++++ b/backend/middleware/adminAuth.js
+@@ -3,7 +3,7 @@ import { errorResponse } from "../utils/response.js";
+ 
+ const adminAuth = async (req, res, next) => {
+     try {
+-        const userId = req.userId || (req.body && req.body.userId) || req.headers.userid; // Handle multiple cases safely
++        const userId = req.userId; // set only by authMiddleware
+ 
+         if (!userId) {
+             return errorResponse(res, "User ID missing", 400);
+diff --git a/backend/middleware/auth.js b/backend/middleware/auth.js
+index 764182c..a40af32 100644
+--- a/backend/middleware/auth.js
++++ b/backend/middleware/auth.js
+@@ -1,9 +1,9 @@
+ import jwt from "jsonwebtoken";
+ 
+-const authMiddleware = async (req, res, next) => {
++const authMiddleware = (req, res, next) => {
+     const { token } = req.headers;
+     if (!token) {
+-        return res.json({ success: false, message: "Not Authorized Login Again" });
++        return res.status(401).json({ success: false, message: "Not Authorized Login Again" });
+     }
+     try {
+         const token_decode = jwt.verify(token, process.env.JWT_SECRET);
+@@ -13,8 +13,7 @@ const authMiddleware = async (req, res, next) => {
+         req.body.userId = token_decode.id;
+         next();
+     } catch (error) {
+-        console.log(error);
+-        res.json({ success: false, message: "Error" });
++        res.status(401).json({ success: false, message: "Session expired. Login again" });
+     }
+ }
+ 
+diff --git a/backend/models/orderModel.js b/backend/models/orderModel.js
+index ca06609..2853145 100644
+--- a/backend/models/orderModel.js
++++ b/backend/models/orderModel.js
+@@ -6,7 +6,8 @@ const orderSchema = new mongoose.Schema({
+     amount: { type: Number, required: true },
+     address: { type: Object, required: true },
+     status: { type: String, default: "Food Processing" },
+-    date: { type: Date, default: Date.now() },
++    date: { type: Date, default: Date.now },
++    razorpayOrderId: { type: String },
+     payment: { type: Boolean, default: false }
+ });
+ 
+diff --git a/backend/routes/cartRoute.js b/backend/routes/cartRoute.js
+index cc7e21c..9944531 100644
+--- a/backend/routes/cartRoute.js
++++ b/backend/routes/cartRoute.js
+@@ -1,11 +1,12 @@
+ import express from "express";
+-import { addToCart, removeFromCart, getCart } from "../controllers/cartController.js";
++import { addToCart, removeFromCart, getCart, mergeCart } from "../controllers/cartController.js";
+ import authMiddleware from "../middleware/auth.js";
+ 
+ const cartRouter = express.Router();
+ 
+ cartRouter.post("/add", authMiddleware, addToCart);
+ cartRouter.post("/remove", authMiddleware, removeFromCart);
++cartRouter.post("/merge", authMiddleware, mergeCart);
+ cartRouter.get("/get", authMiddleware, getCart);
+ 
+ export default cartRouter;
+diff --git a/backend/routes/foodRoutes.js b/backend/routes/foodRoutes.js
+index 8feccc3..0e5526b 100644
+--- a/backend/routes/foodRoutes.js
++++ b/backend/routes/foodRoutes.js
+@@ -1,29 +1,37 @@
+ import express from "express";
+ import { addFood, listFood, removeFood } from "../controllers/foodController.js";
+ import multer from "multer";
++import crypto from "crypto";
+ import authMiddleware from "../middleware/auth.js";
+ import adminAuth from "../middleware/adminAuth.js";
+ 
+ const foodRouter = express.Router();
+ 
+-// Image Storage Engine
++// Image Storage Engine: images only, max 2 MB, random file names
++const IMAGE_TYPES = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
++
+ const storage = multer.diskStorage({
+   destination: "uploads",
+-  filename: (req, file, cb) => {
+-    return cb(null, `${Date.now()}${file.originalname}`)
+-  }
+-})
+-
+-const upload = multer({ storage: storage })
++  filename: (req, file, cb) => cb(null, `${Date.now()}-${crypto.randomUUID()}${IMAGE_TYPES[file.mimetype]}`)
++});
+ 
++const upload = multer({
++  storage,
++  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
++  fileFilter: (req, file, cb) =>
++    IMAGE_TYPES[file.mimetype] ? cb(null, true) : cb(new Error("Only JPG, PNG or WEBP images are allowed"))
++});
+ 
++const uploadImage = (req, res, next) =>
++  upload.single("image")(req, res, (error) =>
++    error ? res.status(400).json({ success: false, message: error.message }) : next());
+ 
+ 
+ // Public route
+ foodRouter.get("/list", listFood);
+ 
+ // Admin only routes
+-foodRouter.post("/add", authMiddleware, adminAuth, upload.single("image"), addFood);
++foodRouter.post("/add", authMiddleware, adminAuth, uploadImage, addFood);
+ foodRouter.post("/remove", authMiddleware, adminAuth, removeFood);
+ 
+ export default foodRouter;
+\ No newline at end of file
+diff --git a/backend/routes/orderRoute.js b/backend/routes/orderRoute.js
+index 29aa11c..ee7ad25 100644
+--- a/backend/routes/orderRoute.js
++++ b/backend/routes/orderRoute.js
+@@ -6,7 +6,7 @@ import { placeOrder, verifyOrder, userOrders, listOrders, updateStatus } from ".
+ const orderRouter = express.Router();
+ 
+ orderRouter.post("/place", authMiddleware, placeOrder);
+-orderRouter.post("/verify", verifyOrder);
++orderRouter.post("/verify", authMiddleware, verifyOrder);
+ orderRouter.post("/userorders", authMiddleware, userOrders);
+ 
+ // Admin only routes
+diff --git a/backend/services/razorpayService.js b/backend/services/razorpayService.js
+index 06f8924..db5f196 100644
+--- a/backend/services/razorpayService.js
++++ b/backend/services/razorpayService.js
+@@ -1,25 +1,17 @@
+ import Razorpay from "razorpay";
+-import { EXCHANGE_RATE, DELIVERY_CHARGE } from "../config/constants.js";
+ 
++// amount is in rupees; Razorpay expects paise
+ const createRazorpayOrder = async (amount) => {
+     const instance = new Razorpay({
+         key_id: process.env.RAZORPAY_KEY_ID,
+         key_secret: process.env.RAZORPAY_KEY_SECRET,
+     });
+ 
+-    const options = {
+-        amount: (amount + DELIVERY_CHARGE) * EXCHANGE_RATE * 100, // amount in the smallest currency unit (paise)
++    return instance.orders.create({
++        amount: Math.round(amount * 100),
+         currency: "INR",
+         receipt: `receipt_${Date.now()}`,
+-    };
+-
+-    try {
+-        const order = await instance.orders.create(options);
+-        return order;
+-    } catch (error) {
+-        console.log(error);
+-        throw error;
+-    }
+-}
++    });
++};
+ 
+ export { createRazorpayOrder };
+diff --git a/frontend/src/components/context/AuthContext/AuthContext.tsx b/frontend/src/components/context/AuthContext/AuthContext.tsx
+index 3fcb2bc..50fb3fe 100644
+--- a/frontend/src/components/context/AuthContext/AuthContext.tsx
++++ b/frontend/src/components/context/AuthContext/AuthContext.tsx
+@@ -3,43 +3,54 @@
+ 
+ import { createContext, useContext, useEffect, useState } from "react";
+ import axios from "axios";
+-
+-const MatchUrl = (import.meta.env.VITE_API_BASE_URL || "http://localhost:4000").replace(/\/$/, "");
++import { useStore } from "../../../context/StoreContext";
++import { API_URL } from "../../../config";
+ 
+ const AuthContext = createContext(null);
+ 
+ export const AuthProvider = ({ children }) => {
+-  const [user, setUser] = useState(null);
++  const { token, startSession, endSession } = useStore();
++  // Read the saved user straight away so a page refresh does not look logged out
++  const [user, setUser] = useState(() => {
++    const storedUser = localStorage.getItem("authUser");
++    return storedUser && localStorage.getItem("token") ? JSON.parse(storedUser) : null;
++  });
+   const [isLoading, setIsLoading] = useState(false);
+   const [redirectPath, setRedirectPath] = useState(null);
+ 
+-  // Load user from localStorage on refresh
++  // Log out if the server says the saved token is no longer valid
+   useEffect(() => {
+-    const storedUser = localStorage.getItem("authUser");
+-    if (storedUser) {
+-      setUser(JSON.parse(storedUser));
+-    }
+-  }, []);
++    const id = axios.interceptors.response.use(
++      (response) => response,
++      (error) => {
++        if (error.response?.status === 401 && error.config?.headers?.token) {
++          endSession();
++          setUser(null);
++        }
++        return Promise.reject(error);
++      }
++    );
++    return () => axios.interceptors.response.eject(id);
++  }, [endSession]);
+ 
+   // Login
+   const login = async (email, password) => {
+     setIsLoading(true);
+ 
+     try {
+-      const response = await axios.post(`${MatchUrl}/api/user/login`, { email, password });
++      const response = await axios.post(`${API_URL}/api/user/login`, { email, password });
+ 
+       if (response.data.success) {
+-        const { token, user: loggedInUser, isAdmin } = response.data.data;
++        const { token: newToken, user: loggedInUser, isAdmin } = response.data.data;
+         const userData = {
+           ...loggedInUser,
+           role: isAdmin ? "admin" : "user",
+           avatar: `https://ui-avatars.com/api/?name=${loggedInUser.name}&background=f97316&color=fff`
+         };
+ 
+-        localStorage.setItem("token", token);
++        await startSession(newToken);
+         localStorage.setItem("authUser", JSON.stringify(userData));
+         setUser(userData);
+-        console.log("Login successful:", userData);
+       } else {
+         throw new Error(response.data.message);
+       }
+@@ -52,24 +63,23 @@ export const AuthProvider = ({ children }) => {
+   };
+ 
+   // Signup
+-  const signup = async (name, email, password, role = "user") => {
++  const signup = async (name, email, password) => {
+     setIsLoading(true);
+ 
+     try {
+-      const response = await axios.post(`${MatchUrl}/api/user/register`, { name, email, password });
++      const response = await axios.post(`${API_URL}/api/user/register`, { name, email, password });
+ 
+       if (response.data.success) {
+-        const { token, user: newUser } = response.data.data;
++        const { token: newToken, user: newUser } = response.data.data;
+         const userData = {
+           ...newUser,
+-          role: role,
++          role: "user",
+           avatar: `https://ui-avatars.com/api/?name=${newUser.name}&background=f97316&color=fff`
+         };
+ 
+-        localStorage.setItem("token", token);
++        await startSession(newToken);
+         localStorage.setItem("authUser", JSON.stringify(userData));
+         setUser(userData);
+-        console.log("Signup successful:", userData);
+       } else {
+         throw new Error(response.data.message);
+       }
+@@ -84,12 +94,12 @@ export const AuthProvider = ({ children }) => {
+   // Logout
+   const logout = () => {
+     setUser(null);
+-    localStorage.removeItem("authUser");
++    endSession();
+   };
+ 
+   const value = {
+     user,
+-    isAuthenticated: !!user,
++    isAuthenticated: !!user && !!token,
+     isLoading,
+     redirectPath,
+     setRedirectPath,
+diff --git a/frontend/src/config.ts b/frontend/src/config.ts
+new file mode 100644
+index 0000000..d4af507
+--- /dev/null
++++ b/frontend/src/config.ts
+@@ -0,0 +1,8 @@
++// One place for the backend address
++export const API_URL = (
++  import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:4000" : "")
++).replace(/\/$/, "");
++
++// Keep these equal to backend/config/constants.js (the server decides the final amount)
++export const DELIVERY_CHARGE = 40;
++export const PLATFORM_FEE = 5;
+diff --git a/frontend/src/context/StoreContext.tsx b/frontend/src/context/StoreContext.tsx
+index 82fa822..a5b3c8e 100644
+--- a/frontend/src/context/StoreContext.tsx
++++ b/frontend/src/context/StoreContext.tsx
+@@ -1,17 +1,17 @@
+ import { createContext, useState, useEffect, useContext } from "react";
+ import axios from "axios";
++import { API_URL } from "../config";
+ 
+ export const StoreContext = createContext(null);
+ 
+ export const StoreContextProvider = (props) => {
+-    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "";
+-    const url = apiBaseUrl.replace(/\/$/, "");
+-    console.log("Current API URL:", url);
++    const url = API_URL;
+ 
+     const [food_list, setFoodList] = useState([]);
+     const [cartItems, setCartItems] = useState({});
+-    const [token, setToken] = useState("");
++    const [token, setToken] = useState(() => localStorage.getItem("token") || "");
+     const [isLoading, setIsLoading] = useState(true);
++    const [isCartReady, setIsCartReady] = useState(false);
+ 
+     // Add item to cart
+     const addToCart = async (itemId) => {
+@@ -86,6 +86,28 @@ export const StoreContextProvider = (props) => {
+         }
+     };
+ 
++    // Called after login or signup: keep the dishes picked as a guest
++    const startSession = async (newToken: string) => {
++        localStorage.setItem("token", newToken);
++        const guestCart = token ? {} : cartItems;
++        setToken(newToken);
++        localStorage.removeItem("cartItems");
++        try {
++            const response = await axios.post(url + "/api/cart/merge", { items: guestCart }, { headers: { token: newToken } });
++            setCartItems(response.data.data || {});
++        } catch (error) {
++            console.error("Error merging cart:", error);
++        }
++    };
++
++    const endSession = () => {
++        localStorage.removeItem("token");
++        localStorage.removeItem("authUser");
++        localStorage.removeItem("cartItems");
++        setToken("");
++        setCartItems({});
++    };
++
+     // Initial load
+     useEffect(() => {
+         const loadData = async () => {
+@@ -93,7 +115,6 @@ export const StoreContextProvider = (props) => {
+ 
+             const savedToken = localStorage.getItem("token");
+             if (savedToken) {
+-                setToken(savedToken);
+                 await loadCartData(savedToken);
+             } else {
+                 const savedCart = localStorage.getItem("cartItems");
+@@ -103,7 +124,7 @@ export const StoreContextProvider = (props) => {
+             }
+         };
+ 
+-        loadData();
++        loadData().finally(() => setIsCartReady(true));
+     }, []);
+ 
+     // Save cart locally if not logged in
+@@ -138,6 +159,7 @@ export const StoreContextProvider = (props) => {
+         url,
+         food_list,
+         isLoading,
++        isCartReady,
+         fetchFoodList,
+         cartItems,
+         setCartItems,
+@@ -146,7 +168,8 @@ export const StoreContextProvider = (props) => {
+         getTotalCartAmount,
+         getTotalItemCount,
+         token,
+-        setToken
++        startSession,
++        endSession
+     };
+ 
+     return (
+diff --git a/frontend/src/pages/Cart/Cart.tsx b/frontend/src/pages/Cart/Cart.tsx
+index e26afcf..6916a7d 100644
+--- a/frontend/src/pages/Cart/Cart.tsx
++++ b/frontend/src/pages/Cart/Cart.tsx
+@@ -1,6 +1,7 @@
+ import React from 'react';
+ import { useNavigate, Link } from 'react-router-dom';
+ import { useStore } from '../../context/StoreContext';
++import { DELIVERY_CHARGE, PLATFORM_FEE } from '../../config';
+ import MainLayout from '../../components/layout/MainLayout/MainLayout';
+ import { Trash2, Plus, Minus, Ticket, MapPin, Clock, ArrowRight, ShoppingBag } from 'lucide-react';
+ 
+@@ -20,8 +21,8 @@ const Cart = () => {
+     }
+   };
+ 
+-  const deliveryFee = subtotal === 0 ? 0 : 40;
+-  const platformFee = subtotal === 0 ? 0 : 5;
++  const deliveryFee = subtotal === 0 ? 0 : DELIVERY_CHARGE;
++  const platformFee = subtotal === 0 ? 0 : PLATFORM_FEE;
+   const total = subtotal + deliveryFee + platformFee;
+ 
+ 
+@@ -196,7 +197,6 @@ const Cart = () => {
+                   <span className="text-lg font-black text-neutral-900 dark:text-white uppercase tracking-tighter">Total Amount</span>
+                   <div className="text-right">
+                     <span className="text-2xl font-black text-red-500">₹{total}</span>
+-                    <p className="text-[10px] font-bold text-green-500 uppercase tracking-widest">You Saved ₹40 on this order!</p>
+                   </div>
+                 </div>
+               </div>
+diff --git a/frontend/src/pages/Login/Login.tsx b/frontend/src/pages/Login/Login.tsx
+index 75e28c1..6ae0864 100644
+--- a/frontend/src/pages/Login/Login.tsx
++++ b/frontend/src/pages/Login/Login.tsx
+@@ -1,22 +1,16 @@
+ import React, { useState } from "react";
+ import { Link, useNavigate, useLocation } from "react-router-dom";
+ import { useAuth } from "../../components/context/AuthContext/AuthContext";
+-import { Mail, Phone, Lock, User, Store, Building2, ArrowRight, CheckCircle2, AlertCircle, ChevronLeft } from "lucide-react";
++import { Mail, Lock, User, ArrowRight, CheckCircle2, AlertCircle, ChevronLeft } from "lucide-react";
+ 
+ type AuthMode = "login" | "signup";
+-type Role = "customer" | "seller";
+-type Method = "email" | "phone";
+ 
+ const Login = () => {
+   const [authMode, setAuthMode] = useState<AuthMode>("login");
+-  const [role, setRole] = useState<Role>("customer");
+-  const [method, setMethod] = useState<Method>("email");
+   const [formData, setFormData] = useState({
+     name: "",
+     email: "",
+-    phone: "",
+     password: "",
+-    businessName: "",
+   });
+   const [error, setError] = useState("");
+   const { login, signup, isLoading } = useAuth();
+@@ -39,19 +33,13 @@ const Login = () => {
+ 
+     try {
+       if (authMode === "login") {
+-        await login(formData.email || formData.phone, formData.password);
++        await login(formData.email, formData.password);
+       } else {
+-        const name = role === "seller" ? formData.businessName : formData.name;
+-        const identifier = method === "email" ? formData.email : formData.phone;
+-
+-        if (!name) {
+-          setError(role === "seller" ? "Business Name is required" : "Name is required");
++        if (!formData.name) {
++          setError("Name is required");
+           return;
+         }
+-
+-        // Note: useAuth signup currently expects (name, email, password)
+-        // We'll pass the identifier (email/phone) to the email field for now
+-        await signup(name, identifier, formData.password);
++        await signup(formData.name, formData.email, formData.password);
+       }
+       navigate(from, { replace: true });
+     } catch (err: any) {
+@@ -77,9 +65,7 @@ const Login = () => {
+               {authMode === "login" ? "Welcome back to the family." : "Join the world's freshest community."}
+             </h1>
+             <p className="text-red-100 text-lg mb-8 leading-relaxed opacity-90">
+-              {role === "customer"
+-                ? "Get access to thousands of restaurants and exclusive deals delivered right to your door."
+-                : "Empower your business with our platform. Reach more customers and grow your restaurant."}
++              Get access to thousands of restaurants and exclusive deals delivered right to your door.
+             </p>
+ 
+             <div className="space-y-4">
+@@ -130,56 +116,11 @@ const Login = () => {
+             </h2>
+             <p className="text-slate-500 dark:text-neutral-400 font-medium">
+               {authMode === "login"
+-                ? `Welcome back! Please enter your ${role === "seller" ? "partner" : ""} details.`
+-                : "Choose your account type to get started."}
++                ? "Welcome back! Please enter your details."
++                : "It takes less than a minute."}
+             </p>
+           </div>
+ 
+-          {/* Mode/Role Selectors */}
+-          <div className="mb-6 space-y-4">
+-            {authMode === "login" ? (
+-              <div className="flex gap-3">
+-                <button
+-                  onClick={() => setRole("customer")}
+-                  className={`flex-1 flex items-center justify-center gap-2 p-4 rounded-2xl border-2 transition-all font-bold ${role === "customer" ? "border-red-500 bg-red-50 dark:bg-red-900/20 text-red-600" : "border-slate-100 dark:border-neutral-700 hover:border-slate-200 dark:hover:border-neutral-600 text-slate-600 dark:text-neutral-300"}`}
+-                >
+-                  <User size={20} /> Customer
+-                </button>
+-                <button
+-                  onClick={() => setRole("seller")}
+-                  className={`flex-1 flex items-center justify-center gap-2 p-4 rounded-2xl border-2 transition-all font-bold ${role === "seller" ? "border-red-500 bg-red-50 dark:bg-red-900/20 text-red-600" : "border-slate-100 dark:border-neutral-700 hover:border-slate-200 dark:hover:border-neutral-600 text-slate-600 dark:text-neutral-300"}`}
+-                >
+-                  <Building2 size={20} /> Partner
+-                </button>
+-              </div>
+-            ) : (
+-              <div className="grid grid-cols-2 gap-4">
+-                <button
+-                  onClick={() => setRole("customer")}
+-                  className={`relative p-5 rounded-2xl border-2 transition-all text-left ${role === "customer" ? "border-red-500 bg-red-50 dark:bg-red-900/20" : "border-slate-100 dark:border-neutral-700 hover:border-slate-200 dark:hover:border-neutral-600"}`}
+-                >
+-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${role === "customer" ? "bg-red-500 text-white" : "bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400"}`}>
+-                    <User size={24} />
+-                  </div>
+-                  <h3 className={`font-black ${role === "customer" ? "text-red-600" : "text-slate-900 dark:text-white"}`}>Personal</h3>
+-                  <p className="text-xs text-slate-500 dark:text-neutral-400 mt-1">To order food & explore</p>
+-                  {role === "customer" && <CheckCircle2 className="absolute top-4 right-4 text-red-500" size={20} />}
+-                </button>
+-                <button
+-                  onClick={() => setRole("seller")}
+-                  className={`relative p-5 rounded-2xl border-2 transition-all text-left ${role === "seller" ? "border-red-500 bg-red-50 dark:bg-red-900/20" : "border-slate-100 dark:border-neutral-700 hover:border-slate-200 dark:hover:border-neutral-600"}`}
+-                >
+-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${role === "seller" ? "bg-red-500 text-white" : "bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400"}`}>
+-                    <Store size={24} />
+-                  </div>
+-                  <h3 className={`font-black ${role === "seller" ? "text-red-600" : "text-slate-900 dark:text-white"}`}>Business</h3>
+-                  <p className="text-xs text-slate-500 dark:text-neutral-400 mt-1">For restaurant partners</p>
+-                  {role === "seller" && <CheckCircle2 className="absolute top-4 right-4 text-red-500" size={20} />}
+-                </button>
+-              </div>
+-            )}
+-          </div>
+-
+           {/* Form */}
+           <form onSubmit={handleSubmit} className="space-y-4">
+             {error && (
+@@ -189,88 +130,34 @@ const Login = () => {
+               </div>
+             )}
+ 
+-            {/* Signup Specific Header/Toggles */}
+-            {authMode === "signup" && role === "customer" && (
+-              <div className="flex items-center gap-4 mb-4">
+-                <button
+-                  type="button"
+-                  onClick={() => setMethod("email")}
+-                  className={`text-sm font-bold pb-1 transition-all ${method === "email" ? "text-red-500 border-b-2 border-red-500" : "text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300"}`}
+-                >
+-                  With Email
+-                </button>
+-                <button
+-                  type="button"
+-                  onClick={() => setMethod("phone")}
+-                  className={`text-sm font-bold pb-1 transition-all ${method === "phone" ? "text-red-500 border-b-2 border-red-500" : "text-slate-400 dark:text-neutral-500 hover:text-slate-600 dark:hover:text-neutral-300"}`}
+-                >
+-                  With Phone
+-                </button>
+-              </div>
+-            )}
+-
+             <div className="space-y-4 overflow-y-auto max-h-[350px] pr-2 custom-scrollbar">
+-              {/* Contextual Fields */}
+               {authMode === "signup" && (
+-                role === "customer" ? (
+-                  <div className="relative group">
+-                    <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={20} />
+-                    <input
+-                      type="text"
+-                      name="name"
+-                      placeholder="Full Name"
+-                      required
+-                      value={formData.name}
+-                      onChange={handleChange}
+-                      className="w-full pl-12 pr-4 py-4 bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-700 rounded-2xl focus:outline-none focus:ring-4 focus:ring-red-500/10 focus:border-red-500 focus:bg-white dark:focus:bg-neutral-900 transition-all text-slate-900 dark:text-white"
+-                    />
+-                  </div>
+-                ) : (
+-                  <div className="relative group">
+-                    <Store className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={20} />
+-                    <input
+-                      type="text"
+-                      name="businessName"
+-                      placeholder="Restaurant Name"
+-                      required
+-                      value={formData.businessName}
+-                      onChange={handleChange}
+-                      className="w-full pl-12 pr-4 py-4 bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-700 rounded-2xl focus:outline-none focus:ring-4 focus:ring-red-500/10 focus:border-red-500 focus:bg-white dark:focus:bg-neutral-900 transition-all text-slate-900 dark:text-white"
+-                    />
+-                  </div>
+-                )
+-              )}
+-
+-              {/* Identifier Field (Email/Phone) */}
+-              {(authMode === "login" || (authMode === "signup" && method === "email") || (authMode === "signup" && role === "seller")) && (
+                 <div className="relative group">
+-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={20} />
++                  <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={20} />
+                   <input
+-                    type="email"
+-                    name="email"
+-                    placeholder={role === "seller" ? "Business Email" : "Email Address"}
+-                    required={method === "email" || authMode === "login"}
+-                    value={formData.email}
++                    type="text"
++                    name="name"
++                    placeholder="Full Name"
++                    required
++                    value={formData.name}
+                     onChange={handleChange}
+                     className="w-full pl-12 pr-4 py-4 bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-700 rounded-2xl focus:outline-none focus:ring-4 focus:ring-red-500/10 focus:border-red-500 focus:bg-white dark:focus:bg-neutral-900 transition-all text-slate-900 dark:text-white"
+                   />
+                 </div>
+               )}
+ 
+-              {authMode === "signup" && (method === "phone" || role === "seller") && (
+-                <div className="relative group">
+-                  <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={20} />
+-                  <input
+-                    type="tel"
+-                    name="phone"
+-                    placeholder={role === "seller" ? "Contact Number" : "Mobile Number"}
+-                    required={method === "phone" || role === "seller"}
+-                    value={formData.phone}
+-                    onChange={handleChange}
+-                    className="w-full pl-12 pr-4 py-4 bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-700 rounded-2xl focus:outline-none focus:ring-4 focus:ring-red-500/10 focus:border-red-500 focus:bg-white dark:focus:bg-neutral-900 transition-all text-slate-900 dark:text-white"
+-                  />
+-                </div>
+-              )}
++              <div className="relative group">
++                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={20} />
++                <input
++                  type="email"
++                  name="email"
++                  placeholder="Email Address"
++                  required
++                  value={formData.email}
++                  onChange={handleChange}
++                  className="w-full pl-12 pr-4 py-4 bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-700 rounded-2xl focus:outline-none focus:ring-4 focus:ring-red-500/10 focus:border-red-500 focus:bg-white dark:focus:bg-neutral-900 transition-all text-slate-900 dark:text-white"
++                />
++              </div>
+ 
+               <div className="relative group">
+                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={20} />
+diff --git a/frontend/src/pages/OrderConfirmation.tsx b/frontend/src/pages/OrderConfirmation.tsx
+index 59739a4..4064d7c 100644
+--- a/frontend/src/pages/OrderConfirmation.tsx
++++ b/frontend/src/pages/OrderConfirmation.tsx
+@@ -81,7 +81,7 @@ const OrderConfirmation = () => {
+                     Delivery Address
+                   </p>
+                   <p className="text-sm text-muted-foreground">
+-                    123 Main Street, Koramangala, Bangalore
++                    {orderData.address}
+                   </p>
+                 </div>
+               </div>
+diff --git a/frontend/src/pages/PlaceOrder/PlaceOrder.tsx b/frontend/src/pages/PlaceOrder/PlaceOrder.tsx
+index 1333de3..ff53fe6 100644
+--- a/frontend/src/pages/PlaceOrder/PlaceOrder.tsx
++++ b/frontend/src/pages/PlaceOrder/PlaceOrder.tsx
+@@ -4,9 +4,10 @@ import axios from 'axios';
+ import './PlaceOrder.css';
+ import MainLayout from '../../components/layout/MainLayout/MainLayout';
+ import { useStore } from '../../context/StoreContext';
++import { DELIVERY_CHARGE, PLATFORM_FEE } from '../../config';
+ 
+ const PlaceOrder = () => {
+-  const { getTotalCartAmount, token, food_list, cartItems, url } = useStore();
++  const { getTotalCartAmount, token, food_list, cartItems, setCartItems, isCartReady, url } = useStore();
+   const navigate = useNavigate();
+ 
+   const [data, setData] = useState({
+@@ -27,91 +28,88 @@ const PlaceOrder = () => {
+     setData(data => ({ ...data, [name]: value }));
+   }
+ 
++  const [isPaying, setIsPaying] = useState(false);
++
+   const placeOrder = async (event) => {
+     event.preventDefault();
+-    let orderItems = [];
+-    food_list.map((item) => {
+-      if (cartItems[item._id] > 0) {
+-        let itemInfo = item;
+-        itemInfo["quantity"] = cartItems[item._id];
+-        orderItems.push(itemInfo);
+-      }
+-    });
+-
+-    let orderData = {
+-      address: data,
+-      items: orderItems,
+-      amount: getTotalCartAmount() + 2, // Check consistency with backend logic regarding delivery fees
+-    };
++    const items = food_list
++      .filter((item) => cartItems[item._id] > 0)
++      .map((item) => ({ _id: item._id, quantity: cartItems[item._id] }));
+ 
++    setIsPaying(true);
+     try {
+-      let response = await axios.post(url + "/api/order/place", orderData, { headers: { token } });
+-      if (response.data.success) {
+-        const { session_url, order_id, amount, currency, db_order_id } = response.data.data;
+-
+-        // Razorpay Integration
+-        const options = {
+-          key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+-          amount: amount,
+-          currency: currency,
+-          name: "Tomato",
+-          description: "Food Delivery Order",
+-          order_id: order_id, // Razorpay Order ID
+-          handler: async function (response) {
+-            console.log(response);
+-            try {
+-              const verifyResponse = await axios.post(url + "/api/order/verify", {
++      const response = await axios.post(url + "/api/order/place", { address: data, items }, { headers: { token } });
++      if (!response.data.success) {
++        alert(response.data.message || "Error placing order");
++        return;
++      }
++      const { key_id, order_id, amount, currency, db_order_id, total } = response.data.data;
++
++      // Razorpay Integration
++      const options = {
++        key: key_id,
++        amount,
++        currency,
++        name: "Tomato",
++        description: "Food Delivery Order",
++        order_id,
++        handler: async function (payment) {
++          try {
++            await axios.post(url + "/api/order/verify", {
++              orderId: db_order_id,
++              razorpay_payment_id: payment.razorpay_payment_id,
++              razorpay_signature: payment.razorpay_signature
++            }, { headers: { token } });
++            setCartItems({});
++            navigate("/order-confirmation", {
++              replace: true,
++              state: {
+                 orderId: db_order_id,
+-                razorpay_order_id: response.razorpay_order_id,
+-                razorpay_payment_id: response.razorpay_payment_id,
+-                razorpay_signature: response.razorpay_signature,
+-                success: "true"
+-              });
+-              if (verifyResponse.data.success) {
+-                navigate("/user/orders");
+-              } else {
+-                navigate("/");
++                total,
++                paymentMethod: "Razorpay",
++                address: `${data.street}, ${data.city}`
+               }
+-            } catch (error) {
+-              console.log(error);
+-              navigate("/");
+-            }
+-          },
+-          prefill: {
+-            name: `${data.firstName} ${data.lastName}`,
+-            email: data.email,
+-            contact: data.phone
+-          },
+-          theme: {
+-            color: "#ef4444"
++            });
++          } catch (error) {
++            console.log(error);
++            alert("We could not confirm your payment. If money was taken, contact support with payment ID " + payment.razorpay_payment_id);
+           }
+-        };
+-
+-        const rzp1 = new (window as any).Razorpay(options);
+-        rzp1.on('payment.failed', function (response) {
+-          alert(response.error.description);
+-        });
+-        rzp1.open();
+-
+-      } else {
+-        alert("Error placing order");
+-      }
++        },
++        prefill: {
++          name: `${data.firstName} ${data.lastName}`,
++          email: data.email,
++          contact: data.phone
++        },
++        theme: {
++          color: "#ef4444"
++        }
++      };
++
++      const rzp1 = new (window as any).Razorpay(options);
++      rzp1.on('payment.failed', function (failure) {
++        alert(failure.error.description);
++      });
++      rzp1.open();
+     } catch (error) {
+       console.log(error);
++      alert(error.response?.data?.message || "Error placing order");
++    } finally {
++      setIsPaying(false);
+     }
+   }
+ 
+   const subtotal = getTotalCartAmount();
+-  const deliveryFee = subtotal === 0 ? 0 : 2;
+-  const total = subtotal + deliveryFee;
++  const deliveryFee = subtotal === 0 ? 0 : DELIVERY_CHARGE;
++  const platformFee = subtotal === 0 ? 0 : PLATFORM_FEE;
++  const total = subtotal + deliveryFee + platformFee;
+ 
+   useEffect(() => {
+     if (!token) {
+-      navigate('/cart');
+-    } else if (getTotalCartAmount() === 0) {
++      navigate('/login', { replace: true, state: { from: { pathname: '/place-order' } } });
++    } else if (isCartReady && Object.keys(cartItems).length === 0) {
+       navigate('/cart');
+     }
+-  }, [token]);
++  }, [token, isCartReady]);
+ 
+   return (
+     <MainLayout>
+@@ -151,22 +149,28 @@ const PlaceOrder = () => {
+ 
+             <div className="cart-total-details">
+               <p>Subtotal</p>
+-              <p>${subtotal}</p>
++              <p>₹{subtotal}</p>
+             </div>
+             <hr />
+ 
+             <div className="cart-total-details">
+               <p>Delivery Fee</p>
+-              <p>${deliveryFee}</p>
++              <p>₹{deliveryFee}</p>
++            </div>
++            <hr />
++
++            <div className="cart-total-details">
++              <p>Platform Fee</p>
++              <p>₹{platformFee}</p>
+             </div>
+             <hr />
+ 
+             <div className="cart-total-details">
+               <p>Total</p>
+-              <p>${total}</p>
++              <p>₹{total}</p>
+             </div>
+ 
+-            <button type="submit">PROCEED TO PAYMENT</button>
++            <button type="submit" disabled={isPaying}>{isPaying ? "PLEASE WAIT..." : "PROCEED TO PAYMENT"}</button>
+           </div>
+         </div>
+       </form>
+diff --git a/frontend/src/pages/profile/profile.tsx b/frontend/src/pages/profile/profile.tsx
+index 53ec2e3..871b6a3 100644
+--- a/frontend/src/pages/profile/profile.tsx
++++ b/frontend/src/pages/profile/profile.tsx
+@@ -5,7 +5,7 @@ import { Navigate } from "react-router-dom";
+ import { useAuth } from "../../components/context/AuthContext/AuthContext";
+ 
+ const Profile = () => {
+-  const { isAuthenticated, user } = useAuth();
++  const { isAuthenticated } = useAuth();
+ 
+   // If not authenticated, redirect to home
+   if (!isAuthenticated) {
+@@ -13,9 +13,6 @@ const Profile = () => {
+   }
+ 
+   // Redirect based on user role
+-  if (user?.role === "seller") {
+-    return <Navigate to="/seller" replace />;
+-  }
+ 
+   // Default redirect to user dashboard
+   return <Navigate to="/user" replace />;
+diff --git a/frontend/src/routes/AppRoutes.tsx b/frontend/src/routes/AppRoutes.tsx
+index 056887d..78f11ac 100644
+--- a/frontend/src/routes/AppRoutes.tsx
++++ b/frontend/src/routes/AppRoutes.tsx
+@@ -30,11 +30,6 @@ import UserWallet from "../pages/user/UserWallet";
+ import UserSettings from "../pages/user/UserSettings";
+ import OrderConfirmation from "../pages/OrderConfirmation";
+ 
+-// Seller Pages
+-import SellerDashboard from "../pages/seller/SellerDashboard";
+-import SellerOverview from "../pages/seller/SellerOverview";
+-import SellerMenuManagement from "../pages/seller/SellerMenuManagement";
+-
+ // Components
+ import PlaceholderPage from "../components/PlaceholderPage/PlaceholderPage";
+ 
+@@ -62,7 +57,7 @@ const AppRoutes = () => {
+       <Route
+         path="/user"
+         element={
+-          <ProtectedRoute role="user">
++          <ProtectedRoute>
+             <UserDashboard />
+           </ProtectedRoute>
+         }
+@@ -83,32 +78,12 @@ const AppRoutes = () => {
+       <Route
+         path="/order-confirmation"
+         element={
+-          <ProtectedRoute role="user">
++          <ProtectedRoute>
+             <OrderConfirmation />
+           </ProtectedRoute>
+         }
+       />
+ 
+-      {/* Seller Protected Routes */}
+-      <Route
+-        path="/seller"
+-        element={
+-          <ProtectedRoute role="seller">
+-            <SellerDashboard />
+-          </ProtectedRoute>
+-        }
+-      >
+-        <Route index element={<SellerOverview />} />
+-        <Route path="dashboard" element={<SellerOverview />} />
+-        <Route path="profile" element={<PlaceholderPage title="Restaurant Profile" />} />
+-        <Route path="menu" element={<SellerMenuManagement />} />
+-        <Route path="orders" element={<PlaceholderPage title="Order Management" />} />
+-        <Route path="earnings" element={<PlaceholderPage title="Earnings & Payouts" />} />
+-        <Route path="reviews" element={<PlaceholderPage title="Customer Reviews" />} />
+-        <Route path="offers" element={<PlaceholderPage title="Offers & Discounts" />} />
+-        <Route path="settings" element={<PlaceholderPage title="Store Settings" />} />
+-      </Route>
+-
+       {/* 404 */}
+       <Route path="*" element={<NotFound />} />
+ 
