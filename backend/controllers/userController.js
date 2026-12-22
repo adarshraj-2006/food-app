@@ -50,7 +50,7 @@ const loginUser = async (req, res) => {
 
     } catch (error) {
         console.log(error);
-        return errorResponse(res, "Error logging in");
+        return errorResponse(res, "Error logging in: " + error.message);
     }
 }
 
