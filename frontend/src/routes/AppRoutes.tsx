@@ -35,6 +35,7 @@ import SellerDashboard from "../pages/seller/SellerDashboard";
 import SellerOverview from "../pages/seller/SellerOverview";
 import SellerOrders from "../pages/seller/SellerOrders";
 import SellerMenuManagement from "../pages/seller/SellerMenuManagement";
+import { Analytics, Earnings, Notifications, Reviews, Profile as SellerProfile, Settings as SellerSettings } from "../pages/seller/SellerPages";
 
 const AppRoutes = () => {
   return (
@@ -95,6 +96,12 @@ const AppRoutes = () => {
         <Route index element={<SellerOverview />} />
         <Route path="orders" element={<SellerOrders />} />
         <Route path="menu" element={<SellerMenuManagement />} />
+        <Route path="profile" element={<SellerProfile />} />
+        <Route path="analytics" element={<Analytics />} />
+        <Route path="earnings" element={<Earnings />} />
+        <Route path="reviews" element={<Reviews />} />
+        <Route path="notifications" element={<Notifications />} />
+        <Route path="settings" element={<SellerSettings />} />
       </Route>
 
       {/* 404 */}

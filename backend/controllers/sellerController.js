@@ -156,4 +156,21 @@ const setAvailability = handle(async (req, res) => {
     return successResponse(res, "Saved");
 });
 
-export { setAvailability, setDiscount, getProfile, listMyFoods, addMyFood, updateMyFood, removeMyFood, listMyOrders, updateMyOrder, getMyStats };
+const getSettings = handle(async (req, res) => {
+    const { restaurantName, phone, address, about, isOpen } = req.seller;
+    return successResponse(res, "Profile", { restaurantName, phone, address, about, isOpen });
+});
+
+const saveSettings = handle(async (req, res) => {
+    const update = {};
+    for (const key of ["restaurantName", "phone", "address", "about"]) {
+        const value = req.body[key];
+        if (typeof value === "string" && value.length <= 300) update[key] = value.trim();
+    }
+    if (update.restaurantName === "") return errorResponse(res, "Restaurant name is required", 400);
+    if (typeof req.body.isOpen === "boolean") update.isOpen = req.body.isOpen;
+    await userModel.findByIdAndUpdate(req.userId, update);
+    return successResponse(res, "Saved");
+});
+
+export { getSettings, saveSettings, setAvailability, setDiscount, getProfile, listMyFoods, addMyFood, updateMyFood, removeMyFood, listMyOrders, updateMyOrder, getMyStats };

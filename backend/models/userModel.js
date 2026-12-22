@@ -9,6 +9,10 @@ const userSchema = new mongoose.Schema({
     isSeller: { type: Boolean, default: false },
     sellerApproved: { type: Boolean, default: false },
     restaurantName: { type: String },
+    phone: String,
+    address: String,
+    about: String,
+    isOpen: { type: Boolean, default: true },
     isVerified: { type: Boolean, default: false },
     addresses: [{
         firstName: String, lastName: String, email: String, street: String, city: String,
