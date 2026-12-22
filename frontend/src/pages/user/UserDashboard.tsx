@@ -29,11 +29,7 @@ const UserDashboard = () => {
     { icon: LayoutDashboard, label: "Overview", path: "/user/dashboard" },
     { icon: User, label: "Profile", path: "/user/profile" },
     { icon: Package, label: "Orders", path: "/user/orders" },
-    { icon: Heart, label: "Favorites", path: "/user/favorites" },
     { icon: MapPin, label: "Addresses", path: "/user/addresses" },
-    { icon: Wallet, label: "Wallet", path: "/user/wallet" },
-    { icon: Bell, label: "Notifications", path: "/user/notifications" },
-    { icon: Star, label: "Reviews", path: "/user/reviews" },
     { icon: HelpCircle, label: "Help & Support", path: "/user/help" },
     { icon: Settings, label: "Settings", path: "/user/settings" },
   ];

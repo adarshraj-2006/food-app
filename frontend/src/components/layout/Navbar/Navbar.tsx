@@ -101,11 +101,9 @@ const Navbar: React.FC = () => {
   };
 
   const menuItems = [
+    ...(user?.role === 'seller' ? [{ icon: Store, label: 'Seller Dashboard', path: '/seller' }] : []),
     { icon: User, label: 'Profile', path: '/user/profile' },
     { icon: Package, label: 'Orders', path: '/user/orders' },
-    { icon: Heart, label: 'Favorites', path: '/user/favorites' },
-    { icon: Wallet, label: 'Wallet', path: '/user/wallet' },
-    { icon: Bell, label: 'Notifications', path: '/user/notifications' },
     { icon: HelpCircle, label: 'Help', path: '/user/help' },
     { icon: Settings, label: 'Settings', path: '/user/settings' },
   ];

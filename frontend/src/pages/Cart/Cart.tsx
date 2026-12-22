@@ -89,9 +89,6 @@ const Cart = () => {
                         <div className="flex items-start justify-between mb-2">
                           <div>
                             <div className="flex items-center gap-2 mb-1">
-                              <div className={`w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center ${item.isVeg ? 'border-green-600' : 'border-red-600'}`}>
-                                <div className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-green-600' : 'bg-red-600'}`}></div>
-                              </div>
                               <h4 className="font-black text-lg text-neutral-900 dark:text-white truncate">{item.name}</h4>
                             </div>
                             <p className="text-sm text-neutral-500 dark:text-neutral-400 font-medium line-clamp-1">{item.description}</p>

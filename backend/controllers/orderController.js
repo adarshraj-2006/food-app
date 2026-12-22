@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { hiddenSellerIds } from "../utils/sellers.js";
 import foodModel from "../models/foodModel.js";
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
@@ -25,10 +26,11 @@ const placeOrder = async (req, res) => {
         }
 
         const foods = await foodModel.find({ _id: { $in: items.map((item) => item._id) } });
+        const hidden = await hiddenSellerIds();
         const orderItems = [];
         for (const item of items) {
             const food = foods.find((f) => String(f._id) === String(item._id));
-            if (!food) {
+            if (!food || hidden.includes(food.sellerId)) {
                 return errorResponse(res, "A dish in your cart is no longer available", 400);
             }
             orderItems.push({
@@ -36,6 +38,9 @@ const placeOrder = async (req, res) => {
                 name: food.name,
                 price: food.price,
                 image: food.image,
+                sellerId: food.sellerId || null,
+                sellerName: food.sellerName,
+                status: "Food Processing",
                 quantity: item.quantity
             });
         }
@@ -133,7 +138,12 @@ const updateStatus = async (req, res) => {
         if (!mongoose.isValidObjectId(orderId) || !ORDER_STATUSES.includes(status)) {
             return errorResponse(res, "Invalid order or status", 400);
         }
-        await orderModel.findByIdAndUpdate(orderId, { status });
+        const order = await orderModel.findById(orderId);
+        if (!order) {
+            return errorResponse(res, "Order not found", 404);
+        }
+        const items = order.items.map((item) => ({ ...item, status }));
+        await orderModel.findByIdAndUpdate(orderId, { status, items });
         return successResponse(res, "Status Updated");
     } catch (error) {
         console.log(error);

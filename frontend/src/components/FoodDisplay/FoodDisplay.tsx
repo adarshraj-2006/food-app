@@ -56,10 +56,6 @@ const FoodDisplay: React.FC<FoodDisplayProps> = ({ category }) => {
               description={item.description}
               price={item.price}
               image={item.image}
-              rating={4.2 + (Math.random() * 0.7)}
-              ratingCount={150 + Math.floor(Math.random() * 300)}
-              isVeg={!['Chicken', 'Meat', 'Noodles'].some(s => item.category.includes(s))}
-              prepTime={`${20 + Math.floor(Math.random() * 10)}-${30 + Math.floor(Math.random() * 10)} min`}
             />
           </div>
         ))}

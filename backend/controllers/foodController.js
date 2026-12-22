@@ -1,3 +1,4 @@
+import { hiddenSellerIds } from "../utils/sellers.js";
 import foodModel from "../models/foodModel.js";
 import fs from "fs";
 import { successResponse, errorResponse } from "../utils/response.js";
@@ -50,7 +51,7 @@ const addFood = async (req, res) => {
 // all food items
 const listFood = async (req, res) => {
     try {
-        const food = await foodModel.find({});
+        const food = await foodModel.find({ sellerId: { $nin: await hiddenSellerIds() } });
         return successResponse(res, "Food items fetched", food);
     } catch (error) {
         console.log(error);

@@ -10,6 +10,7 @@ interface FoodItem {
     price: number;
     image: string;
     category: string;
+    sellerName?: string;
 }
 
 const FoodList = () => {
@@ -102,7 +103,7 @@ const FoodList = () => {
                                             />
                                         </td>
                                         <td>
-                                            <span style={{ fontWeight: 600 }}>{food.name}</span>
+                                            <span style={{ fontWeight: 600 }}>{food.name}{food.sellerName ? ` (${food.sellerName})` : ''}</span>
                                         </td>
                                         <td>
                                             <span className="category-badge">{food.category}</span>

@@ -5,7 +5,10 @@ const foodSchema = new mongoose.Schema({
     description: { type: String,  },
     price: { type: Number, required: true },
     image: { type: String, required: true}, // optional
-    category: { type: String, required: true }
+    category: { type: String, required: true },
+    // empty for dishes added by the admin
+    sellerId: { type: String, default: null },
+    sellerName: { type: String }
 });
 
 const foodModel =

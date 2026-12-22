@@ -41,3 +41,8 @@ export const getStats = async () => {
     const response = await api.get("/api/stats");
     return response.data;
 };
+
+export const setSellerApproval = async (sellerId: string, approved: boolean) => {
+    const response = await api.post("/api/user/seller-approval", { sellerId, approved });
+    return response.data;
+};

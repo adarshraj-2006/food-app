@@ -26,12 +26,15 @@ import UserOverview from "../pages/user/UserOverview";
 import UserOrders from "../pages/user/UserOrders";
 import UserProfile from "../pages/user/UserProfile";
 import UserAddresses from "../pages/user/UserAddresses";
-import UserWallet from "../pages/user/UserWallet";
 import UserSettings from "../pages/user/UserSettings";
 import OrderConfirmation from "../pages/OrderConfirmation";
 
-// Components
-import PlaceholderPage from "../components/PlaceholderPage/PlaceholderPage";
+
+// Seller Pages
+import SellerDashboard from "../pages/seller/SellerDashboard";
+import SellerOverview from "../pages/seller/SellerOverview";
+import SellerOrders from "../pages/seller/SellerOrders";
+import SellerMenuManagement from "../pages/seller/SellerMenuManagement";
 
 const AppRoutes = () => {
   return (
@@ -67,10 +70,6 @@ const AppRoutes = () => {
         <Route path="profile" element={<UserProfile />} />
         <Route path="orders" element={<UserOrders />} />
         <Route path="addresses" element={<UserAddresses />} />
-        <Route path="wallet" element={<UserWallet />} />
-        <Route path="favorites" element={<PlaceholderPage title="My Favorites" />} />
-        <Route path="notifications" element={<PlaceholderPage title="Notifications" />} />
-        <Route path="reviews" element={<PlaceholderPage title="My Reviews" />} />
         <Route path="help" element={<UserHelp />} />
         <Route path="settings" element={<UserSettings />} />
       </Route>
@@ -83,6 +82,20 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
+
+      {/* Seller Routes */}
+      <Route
+        path="/seller"
+        element={
+          <ProtectedRoute role="seller">
+            <SellerDashboard />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<SellerOverview />} />
+        <Route path="orders" element={<SellerOrders />} />
+        <Route path="menu" element={<SellerMenuManagement />} />
+      </Route>
 
       {/* 404 */}
       <Route path="*" element={<NotFound />} />

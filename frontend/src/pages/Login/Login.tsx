@@ -7,7 +7,9 @@ type AuthMode = "login" | "signup";
 
 const Login = () => {
   const [authMode, setAuthMode] = useState<AuthMode>("login");
+  const [isSeller, setIsSeller] = useState(false);
   const [formData, setFormData] = useState({
+    restaurantName: "",
     name: "",
     email: "",
     password: "",
@@ -32,16 +34,21 @@ const Login = () => {
     setError("");
 
     try {
+      let account;
       if (authMode === "login") {
-        await login(formData.email, formData.password);
+        account = await login(formData.email, formData.password);
       } else {
         if (!formData.name) {
           setError("Name is required");
           return;
         }
-        await signup(formData.name, formData.email, formData.password);
+        if (isSeller && !formData.restaurantName.trim()) {
+          setError("Restaurant name is required");
+          return;
+        }
+        account = await signup(formData.name, formData.email, formData.password, isSeller ? formData.restaurantName.trim() : "");
       }
-      navigate(from, { replace: true });
+      navigate(account?.role === "seller" ? "/seller" : from, { replace: true });
     } catch (err: any) {
       if (authMode === "login" && err.message === "User doesn't exist") {
         setAuthMode("signup");
@@ -136,6 +143,34 @@ const Login = () => {
             )}
 
             <div className="space-y-4 overflow-y-auto max-h-[350px] pr-2 custom-scrollbar">
+              {authMode === "signup" && (
+                <div className="grid grid-cols-2 gap-3">
+                  {[false, true].map((seller) => (
+                    <button
+                      key={String(seller)}
+                      type="button"
+                      onClick={() => setIsSeller(seller)}
+                      className={`p-3 rounded-2xl border-2 font-bold ${isSeller === seller ? "border-red-500 text-red-500" : "border-slate-200 dark:border-neutral-700 text-slate-500"}`}
+                    >
+                      {seller ? "Seller (Restaurant)" : "Customer"}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {authMode === "signup" && isSeller && (
+                <input
+                  type="text"
+                  name="restaurantName"
+                  placeholder="Restaurant Name"
+                  required
+                  maxLength={60}
+                  value={formData.restaurantName}
+                  onChange={handleChange}
+                  className="w-full px-4 py-4 bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-700 rounded-2xl focus:outline-none focus:border-red-500 text-slate-900 dark:text-white"
+                />
+              )}
+
               {authMode === "signup" && (
                 <div className="relative group">
                   <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={20} />

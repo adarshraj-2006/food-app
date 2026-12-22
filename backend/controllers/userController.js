@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import userModel from "../models/userModel.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
@@ -35,7 +36,8 @@ const loginUser = async (req, res) => {
                 name: user.name,
                 email: user.email,
                 id: user._id,
-                isAdmin: Boolean(user.isAdmin)
+                isAdmin: Boolean(user.isAdmin),
+                isSeller: Boolean(user.isSeller)
             }
         };
         return successResponse(res, "Login Successful", responseData);
@@ -72,7 +74,15 @@ const registerUser = async (req, res) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
+        const isSeller = req.body.role === "seller";
+        const restaurantName = typeof req.body.restaurantName === "string" ? req.body.restaurantName.trim() : "";
+        if (isSeller && (restaurantName.length < 2 || restaurantName.length > 60)) {
+            return errorResponse(res, "Please enter your restaurant name", 400);
+        }
+
         const newUser = new userModel({
+            isSeller,
+            restaurantName: isSeller ? restaurantName : undefined,
             name: name,
             email: email,
             password: hashedPassword
@@ -80,7 +90,7 @@ const registerUser = async (req, res) => {
 
         const user = await newUser.save();
         const token = createToken(user._id);
-        return successResponse(res, "Registration Successful", { token, user: { name: user.name, email: user.email, id: user._id } }, 201);
+        return successResponse(res, "Registration Successful", { token, user: { name: user.name, email: user.email, id: user._id, isSeller } }, 201);
 
     } catch (error) {
         console.log(error);
@@ -98,4 +108,20 @@ const listUsers = async (req, res) => {
     }
 }
 
-export { loginUser, registerUser, listUsers };
+// admin approves or blocks a seller
+const setSellerApproval = async (req, res) => {
+    try {
+        const { sellerId, approved } = req.body;
+        if (!mongoose.isValidObjectId(sellerId) || typeof approved !== "boolean") {
+            return errorResponse(res, "Invalid request", 400);
+        }
+        const seller = await userModel.findOneAndUpdate({ _id: sellerId, isSeller: true }, { sellerApproved: approved });
+        if (!seller) return errorResponse(res, "Seller not found", 404);
+        return successResponse(res, approved ? "Seller Approved" : "Seller Blocked");
+    } catch (error) {
+        console.log(error);
+        return errorResponse(res, "Error updating seller");
+    }
+}
+
+export { loginUser, registerUser, listUsers, setSellerApproval };

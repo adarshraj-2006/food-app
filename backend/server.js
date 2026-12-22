@@ -22,6 +22,7 @@ import foodRouter from "./routes/foodRoutes.js";
 import userRouter from "./routes/userRoute.js";
 import cartRouter from "./routes/cartRoute.js";
 import orderRouter from "./routes/orderRoute.js";
+import sellerRouter from "./routes/sellerRoute.js";
 
 // Controllers & Middleware
 import { getDashboardStats } from "./controllers/statsController.js";
@@ -83,6 +84,7 @@ app.use("/api/food", foodRouter);
 app.use("/api/user", userRouter);
 app.use("/api/cart", cartRouter);
 app.use("/api/order", orderRouter);
+app.use("/api/seller", sellerRouter);
 
 // Admin stats (protected)
 app.get("/api/stats", authMiddleware, adminAuth, getDashboardStats);

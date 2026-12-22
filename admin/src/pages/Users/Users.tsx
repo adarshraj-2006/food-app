@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
-import { listUsers } from '../../services/admin/admin';
+import { listUsers, setSellerApproval } from '../../services/admin/admin';
 
 interface User {
     _id: string;
     name: string;
     email: string;
     isAdmin: boolean;
-    isVerified: boolean;
+    isSeller?: boolean;
+    sellerApproved?: boolean;
+    restaurantName?: string;
 }
 
 const Users = () => {
@@ -25,6 +27,17 @@ const Users = () => {
             toast.error("Error fetching users");
         } finally {
             setLoading(false);
+        }
+    };
+
+    const changeApproval = async (id: string, approved: boolean) => {
+        try {
+            const response = await setSellerApproval(id, approved);
+            toast.success(response.message);
+            fetchUsers();
+        } catch (error) {
+            console.error('Error updating seller:', error);
+            toast.error('Could not update seller');
         }
     };
 
@@ -55,7 +68,7 @@ const Users = () => {
                                 <th>User</th>
                                 <th>Email</th>
                                 <th>Role</th>
-                                <th>Status</th>
+                                <th>Seller</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -95,13 +108,18 @@ const Users = () => {
                                             <span
                                                 className={`status-badge ${user.isAdmin ? 'processing' : 'pending'}`}
                                             >
-                                                {user.isAdmin ? '👑 Admin' : '👤 User'}
+                                                {user.isAdmin ? '👑 Admin' : user.isSeller ? '🏪 Seller' : '👤 User'}
                                             </span>
                                         </td>
                                         <td>
-                                            <span className={`status-badge ${user.isVerified ? 'delivered' : 'cancelled'}`}>
-                                                {user.isVerified ? '✅ Verified' : '❌ Not Verified'}
-                                            </span>
+                                            {user.isSeller ? (
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                    <span>{user.restaurantName}</span>
+                                                    <button className="btn btn-secondary btn-sm" onClick={() => changeApproval(user._id, !user.sellerApproved)}>
+                                                        {user.sellerApproved ? 'Block' : 'Approve'}
+                                                    </button>
+                                                </div>
+                                            ) : '-'}
                                         </td>
                                     </tr>
                                 ))

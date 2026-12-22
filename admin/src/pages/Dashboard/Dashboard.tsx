@@ -1,16 +1,36 @@
 import { useState, useEffect } from 'react';
 import StatCard from '../../components/StatCard/StatCard';
-import SalesChart from '../../components/Charts/SalesChart';
-import OrdersChart from '../../components/Charts/OrdersChart';
+import { useNavigate } from 'react-router-dom';
 import { getStats } from '../../services/admin/admin';
 import { toast } from 'react-toastify';
 
+interface Stats {
+    users: number;
+    foods: number;
+    orders: number;
+    totalSales: number;
+    salesByDay: { date: string; amount: number }[];
+    topFoods: { name: string; quantity: number }[];
+    recentOrders: { id: string; customer: string; date: string; amount: number; status: string }[];
+}
+
+const statusClass: Record<string, string> = {
+    'Food Processing': 'processing',
+    'Out for Delivery': 'pending',
+    Delivered: 'delivered',
+    Cancelled: 'cancelled',
+};
+
 const Dashboard = () => {
-    const [stats, setStats] = useState({
+    const navigate = useNavigate();
+    const [stats, setStats] = useState<Stats>({
         users: 0,
         foods: 0,
         orders: 0,
-        totalSales: 0
+        totalSales: 0,
+        salesByDay: [],
+        topFoods: [],
+        recentOrders: [],
     });
     const [loading, setLoading] = useState(true);
 
@@ -38,6 +58,8 @@ const Dashboard = () => {
         return <div style={{ textAlign: 'center', padding: '40px' }}>Loading statistics...</div>;
     }
 
+    const maxSale = Math.max(1, ...stats.salesByDay.map((d) => d.amount));
+
     return (
         <div>
             <div className="dashboard-header">
@@ -54,21 +76,17 @@ const Dashboard = () => {
                     value={stats.users.toString()}
                     label="Total Users"
                     iconColor="primary"
-                    activeCount={stats.users}
-                    inactiveCount={0}
                 />
                 <StatCard
                     icon="🍔"
                     value={stats.foods.toString()}
                     label="Total Food Items"
                     iconColor="secondary"
-                    activeCount={stats.foods}
-                    inactiveCount={0}
                 />
                 <StatCard
                     icon="📦"
                     value={stats.orders.toString()}
-                    label="Total Orders"
+                    label="Paid Orders"
                     iconColor="info"
                 />
                 <StatCard
@@ -83,15 +101,28 @@ const Dashboard = () => {
             <div className="dashboard-content" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px', marginTop: '24px' }}>
                 {/* Left Side: Charts & Orders */}
                 <div className="dashboard-left" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                    <div className="charts-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-                        <SalesChart />
-                        <OrdersChart />
+                    <div className="chart-card">
+                        <div className="chart-card-header">
+                            <div className="chart-title-section">
+                                <h3>Last 7 days</h3>
+                                <h2>Sales</h2>
+                            </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', height: '200px' }}>
+                            {stats.salesByDay.map((day) => (
+                                <div key={day.date} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: '6px', fontSize: '11px' }}>
+                                    <span>₹{day.amount}</span>
+                                    <div style={{ width: '100%', height: `${(day.amount / maxSale) * 140}px`, background: 'var(--primary)', borderRadius: '6px' }}></div>
+                                    <span>{day.date.slice(5)}</span>
+                                </div>
+                            ))}
+                        </div>
                     </div>
 
                     <div className="table-card">
                         <div className="table-header">
                             <h2 className="table-title">Recent Orders</h2>
-                            <button className="btn btn-secondary btn-sm">View All</button>
+                            <button className="btn btn-secondary btn-sm" onClick={() => navigate('/orders')}>View All</button>
                         </div>
                         <div className="table-wrapper">
                             <table>
@@ -105,19 +136,17 @@ const Dashboard = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {[
-                                        { id: '#89231', user: 'Adarsh Raj', date: '2 Mins ago', price: '₹450', status: 'processing' },
-                                        { id: '#89230', user: 'John Doe', date: '15 Mins ago', price: '₹1,200', status: 'delivered' },
-                                        { id: '#89229', user: 'Sarah Wilson', date: '1 Hour ago', price: '₹890', status: 'pending' },
-                                        { id: '#89228', user: 'Mike Ross', date: '3 Hours ago', price: '₹550', status: 'cancelled' },
-                                    ].map((order) => (
+                                    {stats.recentOrders.length === 0 && (
+                                        <tr><td colSpan={5}>No paid orders yet</td></tr>
+                                    )}
+                                    {stats.recentOrders.map((order) => (
                                         <tr key={order.id}>
-                                            <td style={{ fontWeight: '600', color: 'var(--primary)' }}>{order.id}</td>
-                                            <td>{order.user}</td>
-                                            <td style={{ fontSize: '12px', color: 'var(--gray-500)' }}>{order.date}</td>
-                                            <td style={{ fontWeight: '600' }}>{order.price}</td>
+                                            <td style={{ fontWeight: '600', color: 'var(--primary)' }}>#{order.id.slice(-6)}</td>
+                                            <td>{order.customer}</td>
+                                            <td style={{ fontSize: '12px', color: 'var(--gray-500)' }}>{new Date(order.date).toLocaleDateString('en-IN')}</td>
+                                            <td style={{ fontWeight: '600' }}>₹{order.amount}</td>
                                             <td>
-                                                <span className={`status-badge ${order.status}`}>{order.status}</span>
+                                                <span className={`status-badge ${statusClass[order.status] || 'processing'}`}>{order.status}</span>
                                             </td>
                                         </tr>
                                     ))}
@@ -137,42 +166,13 @@ const Dashboard = () => {
                             </div>
                         </div>
                         <div className="popular-list" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                            {[
-                                { name: 'Veg Burger', orders: 154, trend: '+12%', color: 'var(--primary)' },
-                                { name: 'Paneer Pizza', orders: 128, trend: '+8%', color: 'var(--secondary)' },
-                                { name: 'Hakka Noodles', orders: 96, trend: '+15%', color: 'var(--success)' },
-                                { name: 'Masala Dosa', orders: 84, trend: '-2%', color: 'var(--warning)' },
-                            ].map((food) => (
-                                <div key={food.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: food.color }}></div>
-                                        <span style={{ fontWeight: '600', fontSize: '14px' }}>{food.name}</span>
-                                    </div>
-                                    <div style={{ textAlign: 'right' }}>
-                                        <div style={{ fontWeight: '700', fontSize: '14px' }}>{food.orders}</div>
-                                        <div style={{ fontSize: '10px', color: food.trend.startsWith('+') ? 'var(--success)' : 'var(--danger)' }}>{food.trend}</div>
-                                    </div>
+                            {stats.topFoods.length === 0 && <span>No sales yet</span>}
+                            {stats.topFoods.map((food) => (
+                                <div key={food.name} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                    <span style={{ fontWeight: '600', fontSize: '14px' }}>{food.name}</span>
+                                    <span style={{ fontWeight: '700', fontSize: '14px' }}>{food.quantity} sold</span>
                                 </div>
                             ))}
-                        </div>
-                    </div>
-
-                    <div className="chart-card">
-                        <div className="chart-card-header">
-                            <div className="chart-title-section">
-                                <h3>App Health</h3>
-                                <h2>System Status</h2>
-                            </div>
-                        </div>
-                        <div className="status-grid" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'var(--success-bg)', borderRadius: '12px' }}>
-                                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--success)' }}>API Server</span>
-                                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--success)' }}>Online</span>
-                            </div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'var(--info-bg)', borderRadius: '12px' }}>
-                                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--info)' }}>Database</span>
-                                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--info)' }}>Stable</span>
-                            </div>
                         </div>
                     </div>
                 </div>

@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Star, Plus, Minus, Clock } from 'lucide-react';
+import { Plus, Minus } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 
 interface FoodItemProps {
@@ -11,12 +11,8 @@ interface FoodItemProps {
   price: number;
   originalPrice?: number;
   image: string;
-  rating?: number;
-  ratingCount?: number;
-  isVeg?: boolean;
   restaurantId?: string;
   restaurantName?: string;
-  prepTime?: string;
   isBestseller?: boolean;
 }
 
@@ -27,12 +23,8 @@ const FoodItem: React.FC<FoodItemProps> = ({
   price,
   originalPrice,
   image,
-  rating = 4.5,
-  ratingCount = 100,
-  isVeg = true,
   restaurantId = "1",
   restaurantName = "Kitchen",
-  prepTime = '25-30 min',
   isBestseller = false,
 }) => {
   const { cartItems, addToCart, removeFromCart, url } = useStore();
@@ -162,28 +154,9 @@ const FoodItem: React.FC<FoodItemProps> = ({
 
           <div className="flex items-center gap-2 relative z-0 min-w-0">
 
-            {/* Veg / Non-Veg Indicator */}
-            <div
-              className={`w-4 h-4 shrink-0 rounded-sm border-2 flex items-center justify-center ${
-                isVeg ? 'border-green-600' : 'border-red-600'
-              }`}
-            >
-              <div
-                className={`w-2 h-2 rounded-full ${
-                  isVeg ? 'bg-green-600' : 'bg-red-600'
-                }`}
-              ></div>
-            </div>
-
             <h3 className="font-bold text-lg text-neutral-900 dark:text-white line-clamp-1 group-hover:text-orange-600 transition-colors">
               {name}
             </h3>
-          </div>
-
-          {/* Rating */}
-          <div className="flex shrink-0 items-center gap-1 px-2 py-1 rounded-lg bg-green-600 text-white text-xs font-bold shadow-md shadow-green-600/20">
-            <Star className="w-3 h-3 fill-current" />
-            {rating.toFixed(1)}
           </div>
         </div>
 
@@ -205,12 +178,6 @@ const FoodItem: React.FC<FoodItemProps> = ({
                 ₹{originalPrice}
               </span>
             )}
-          </div>
-
-          {/* Preparation Time */}
-          <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-neutral-500 bg-neutral-50 dark:bg-neutral-800 px-2.5 py-1 rounded-full border border-neutral-100 dark:border-neutral-700">
-            <Clock className="w-3.5 h-3.5 text-orange-500" />
-            {prepTime}
           </div>
 
         </div>

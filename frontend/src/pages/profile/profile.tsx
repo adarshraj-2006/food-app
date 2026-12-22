@@ -5,11 +5,15 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "../../components/context/AuthContext/AuthContext";
 
 const Profile = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   // If not authenticated, redirect to home
   if (!isAuthenticated) {
     return <Navigate to="/" replace />;
+  }
+
+  if (user?.role === "seller") {
+    return <Navigate to="/seller" replace />;
   }
 
   // Redirect based on user role

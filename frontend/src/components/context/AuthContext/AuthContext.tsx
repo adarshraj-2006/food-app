@@ -44,13 +44,14 @@ export const AuthProvider = ({ children }) => {
         const { token: newToken, user: loggedInUser, isAdmin } = response.data.data;
         const userData = {
           ...loggedInUser,
-          role: isAdmin ? "admin" : "user",
+          role: isAdmin ? "admin" : loggedInUser.isSeller ? "seller" : "user",
           avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(loggedInUser.name)}&background=f97316&color=fff`
         };
 
         await startSession(newToken);
         localStorage.setItem("authUser", JSON.stringify(userData));
         setUser(userData);
+        return userData;
       } else {
         throw new Error(response.data.message);
       }
@@ -63,23 +64,27 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Signup
-  const signup = async (name, email, password) => {
+  const signup = async (name, email, password, restaurantName = "") => {
     setIsLoading(true);
 
     try {
-      const response = await axios.post(`${API_URL}/api/user/register`, { name, email, password });
+      const response = await axios.post(`${API_URL}/api/user/register`, {
+        name, email, password,
+        ...(restaurantName ? { role: "seller", restaurantName } : {})
+      });
 
       if (response.data.success) {
         const { token: newToken, user: newUser } = response.data.data;
         const userData = {
           ...newUser,
-          role: "user",
+          role: newUser.isSeller ? "seller" : "user",
           avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(newUser.name)}&background=f97316&color=fff`
         };
 
         await startSession(newToken);
         localStorage.setItem("authUser", JSON.stringify(userData));
         setUser(userData);
+        return userData;
       } else {
         throw new Error(response.data.message);
       }

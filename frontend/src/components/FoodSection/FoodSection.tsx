@@ -29,16 +29,6 @@ const FoodSection: React.FC<FoodSectionProps> = ({ title, items }) => {
         }
     };
 
-    // Helper to generate consistent numbers from a string (ID)
-    const getConsistentNumber = (str: string, min: number, max: number) => {
-        let hash = 0;
-        for (let i = 0; i < str.length; i++) {
-            hash = str.charCodeAt(i) + ((hash << 5) - hash);
-        }
-        const range = max - min;
-        return min + (Math.abs(hash) % range);
-    };
-
     return (
         <div className="py-8 relative" id={`food-section-${title.replace(/\s+/g, '-').toLowerCase()}`}>
             <div className="flex items-center justify-between mb-6">
@@ -64,12 +54,6 @@ const FoodSection: React.FC<FoodSectionProps> = ({ title, items }) => {
                 className="horizontal-scroll hide-scrollbar"
             >
                 {items.map((item, index) => {
-                    const seed = item._id || item.name;
-                    const rating = 4 + (getConsistentNumber(seed, 0, 10) / 10);
-                    const ratingCount = getConsistentNumber(seed + "count", 50, 250);
-                    const minTime = getConsistentNumber(seed + "time", 15, 30);
-                    const maxTime = minTime + 10;
-
                     return (
                         <div key={index} className="w-[280px] md:w-[320px]">
                             <FoodItem
@@ -78,10 +62,6 @@ const FoodSection: React.FC<FoodSectionProps> = ({ title, items }) => {
                                 description={item.description}
                                 price={item.price}
                                 image={item.image}
-                                rating={rating}
-                                ratingCount={ratingCount}
-                                isVeg={!['Chicken', 'Non-Veg', 'Beef', 'Pork', 'Fish'].some(s => item.category.includes(s))}
-                                prepTime={`${minTime}-${maxTime} min`}
                                 restaurantName="Tasty Bites"
                             />
                         </div>
