@@ -3,6 +3,8 @@ import foodModel from "../models/foodModel.js";
 import fs from "fs";
 import { successResponse, errorResponse } from "../utils/response.js";
 
+export const finalPrice = (f) => Math.round(f.price * (100 - (f.discount || 0))) / 100;
+
 // Add food item
 const addFood = async (req, res) => {
     try {
@@ -52,7 +54,7 @@ const addFood = async (req, res) => {
 const listFood = async (req, res) => {
     try {
         const food = await foodModel.find({ sellerId: { $nin: await hiddenSellerIds() } });
-        return successResponse(res, "Food items fetched", food);
+        return successResponse(res, "Food items fetched", food.map((f) => ({ ...f.toObject(), price: finalPrice(f), originalPrice: f.price })));
     } catch (error) {
         console.log(error);
         return errorResponse(res, "Error fetching food items");

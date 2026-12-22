@@ -25,7 +25,7 @@ const readDish = (body) => {
 
 const ownItems = (order, sellerId) => order.items.filter((item) => item.sellerId === sellerId);
 
-const paidOrders = (sellerId) => orderModel.find({ payment: true, "items.sellerId": sellerId });
+const paidOrders = (sellerId) => orderModel.find({ $or: [{ payment: true }, { paymentMethod: "cod" }], "items.sellerId": sellerId });
 
 // works before approval, so the dashboard can show "waiting"
 const getProfile = handle(async (req, res) => {
@@ -94,14 +94,16 @@ const updateMyOrder = handle(async (req, res) => {
     if (!mongoose.isValidObjectId(orderId) || !ORDER_STATUSES.includes(status)) {
         return errorResponse(res, "Invalid order or status", 400);
     }
-    const filter = { _id: orderId, payment: true, "items.sellerId": req.userId };
+    const filter = { _id: orderId, $or: [{ payment: true }, { paymentMethod: "cod" }], "items.sellerId": req.userId };
     const result = await orderModel.updateOne(filter,
         { $set: { "items.$[mine].status": status } },
         { arrayFilters: [{ "mine.sellerId": req.userId }] });
     if (!result.matchedCount) return errorResponse(res, "Order not found", 404);
 
     const order = await orderModel.findById(orderId);
-    await orderModel.findByIdAndUpdate(orderId, { status: overallStatus(order.items, order.status) });
+    const overall = overallStatus(order.items, order.status);
+    const paid = overall === "Delivered" && order.paymentMethod === "cod" ? { payment: true } : {};
+    await orderModel.findByIdAndUpdate(orderId, { status: overall, ...paid });
     return successResponse(res, "Status Updated");
 });
 
@@ -114,8 +116,11 @@ const getMyStats = handle(async (req, res) => {
     for (const order of orders) {
         const items = ownItems(order, req.userId).filter((i) => (i.status || order.status) !== "Cancelled");
         const amount = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
-        totalSales += amount;
-        if (day(order.date) === day(Date.now())) todaySales += amount;
+        // cash orders count as sales only after payment on delivery
+        if (order.payment) {
+            totalSales += amount;
+            if (day(order.date) === day(Date.now())) todaySales += amount;
+        }
         if (items.some((i) => (i.status || order.status) !== "Delivered")) activeOrders += 1;
         for (const item of items) sold[item.name] = (sold[item.name] || 0) + item.quantity;
     }
@@ -130,4 +135,12 @@ const getMyStats = handle(async (req, res) => {
     });
 });
 
-export { getProfile, listMyFoods, addMyFood, updateMyFood, removeMyFood, listMyOrders, updateMyOrder, getMyStats };
+const setDiscount = handle(async (req, res) => {
+    const { id } = req.body, discount = Number(req.body.discount);
+    if (!mongoose.isValidObjectId(id) || !(discount >= 0 && discount <= 90)) return errorResponse(res, "Discount must be 0 to 90", 400);
+    const food = await foodModel.findOneAndUpdate({ _id: id, sellerId: req.userId }, { discount });
+    if (!food) return errorResponse(res, "Dish not found", 404);
+    return successResponse(res, "Discount Saved");
+});
+
+export { setDiscount, getProfile, listMyFoods, addMyFood, updateMyFood, removeMyFood, listMyOrders, updateMyOrder, getMyStats };

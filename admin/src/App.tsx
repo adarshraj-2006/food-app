@@ -11,6 +11,7 @@ import Orders from "./pages/Orders/Orders";
 import FoodList from "./pages/FoodList/FoodList";
 import AddItem from "./pages/AddItem/AddItem";
 import Users from "./pages/Users/Users";
+import People from "./pages/People/People";
 import Login from "./pages/Login/Login";
 import Settings from "./pages/Settings/Settings";
 
@@ -26,6 +27,7 @@ const AdminLayout = () => (
                     <Route path="/orders" element={<Orders />} />
                     <Route path="/food-list" element={<FoodList />} />
                     <Route path="/add-item" element={<AddItem />} />
+                    <Route path="/people" element={<People />} />
                     <Route path="/users" element={<Users />} />
                     <Route path="/settings" element={<Settings />} />
                 </Routes>

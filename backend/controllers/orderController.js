@@ -6,6 +6,7 @@ import userModel from "../models/userModel.js";
 import { createRazorpayOrder } from "../services/razorpayService.js";
 import { successResponse, errorResponse } from "../utils/response.js";
 import { DELIVERY_CHARGE, PLATFORM_FEE, ORDER_STATUSES } from "../config/constants.js";
+import { finalPrice } from "./foodController.js";
 import crypto from "crypto";
 
 // place order from frontend
@@ -13,6 +14,7 @@ import crypto from "crypto";
 const placeOrder = async (req, res) => {
     try {
         const { items, address } = req.body;
+        const cod = req.body.paymentMethod === "cod";
 
         if (!Array.isArray(items) || items.length === 0 || !address || typeof address !== "object") {
             return errorResponse(res, "Items and address are required", 400);
@@ -36,7 +38,7 @@ const placeOrder = async (req, res) => {
             orderItems.push({
                 _id: String(food._id),
                 name: food.name,
-                price: food.price,
+                price: finalPrice(food),
                 image: food.image,
                 sellerId: food.sellerId || null,
                 sellerName: food.sellerName,
@@ -48,16 +50,22 @@ const placeOrder = async (req, res) => {
         const subtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
         const amount = subtotal + DELIVERY_CHARGE + PLATFORM_FEE;
 
-        const razorpayOrder = await createRazorpayOrder(amount);
+        const razorpayOrder = cod ? null : await createRazorpayOrder(amount);
 
         const newOrder = new orderModel({
             userId: req.userId,
             items: orderItems,
             amount,
             address,
-            razorpayOrderId: razorpayOrder.id
+            razorpayOrderId: razorpayOrder?.id,
+            paymentMethod: cod ? "cod" : "online"
         });
         await newOrder.save();
+
+        if (cod) {
+            await userModel.findByIdAndUpdate(req.userId, { cartData: {} });
+            return successResponse(res, "Order Placed", { db_order_id: newOrder._id, total: amount }, 201);
+        }
 
         return successResponse(res, "Order Created", {
             key_id: process.env.RAZORPAY_KEY_ID,
@@ -112,7 +120,7 @@ const verifyOrder = async (req, res) => {
 // user orders for frontend
 const userOrders = async (req, res) => {
     try {
-        const orders = await orderModel.find({ userId: req.userId, payment: true }).sort({ date: -1 });
+        const orders = await orderModel.find({ userId: req.userId, $or: [{ payment: true }, { paymentMethod: "cod" }] }).sort({ date: -1 });
         return successResponse(res, "Orders Fetched", orders);
     } catch (error) {
         console.log(error);
@@ -144,6 +152,7 @@ const updateStatus = async (req, res) => {
         }
         const items = order.items.map((item) => ({ ...item, status }));
         await orderModel.findByIdAndUpdate(orderId, { status, items });
+        if (status === "Delivered" && order.paymentMethod === "cod") await orderModel.findByIdAndUpdate(orderId, { payment: true });
         return successResponse(res, "Status Updated");
     } catch (error) {
         console.log(error);

@@ -8,7 +8,8 @@ const foodSchema = new mongoose.Schema({
     category: { type: String, required: true },
     // empty for dishes added by the admin
     sellerId: { type: String, default: null },
-    sellerName: { type: String }
+    sellerName: { type: String },
+    discount: { type: Number, default: 0, min: 0, max: 90 }
 });
 
 const foodModel =

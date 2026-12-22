@@ -43,6 +43,7 @@ const PlaceOrder = () => {
     setData(data => ({ ...data, [name]: value }));
   }
 
+  const [method, setMethod] = useState("online");
   const [isPaying, setIsPaying] = useState(false);
 
   const placeOrder = async (event) => {
@@ -58,12 +59,18 @@ const PlaceOrder = () => {
         await axios.post(url + "/api/user/addresses/add", { address: data }, { headers: { token } })
           .catch((error) => console.log(error));
       }
-      const response = await axios.post(url + "/api/order/place", { address: data, items }, { headers: { token } });
+      const response = await axios.post(url + "/api/order/place", { address: data, items, paymentMethod: method }, { headers: { token } });
       if (!response.data.success) {
         alert(response.data.message || "Error placing order");
         return;
       }
       const { key_id, order_id, amount, currency, db_order_id, total } = response.data.data;
+
+      if (method === "cod") {
+        setCartItems({});
+        navigate("/order-confirmation", { replace: true, state: { orderId: db_order_id, total, paymentMethod: "Cash on Delivery", address: `${data.street}, ${data.city}` } });
+        return;
+      }
 
       // Razorpay Integration
       const options = {
@@ -205,6 +212,12 @@ const PlaceOrder = () => {
               <p>₹{total}</p>
             </div>
 
+            <fieldset className="my-4 flex gap-4">
+              <legend className="font-medium">Payment method</legend>
+              {[["online", "UPI, card or net banking"], ["cod", "Cash on delivery"]].map(([v, label]) => (
+                <label key={v}><input type="radio" checked={method === v} onChange={() => setMethod(v)} /> {label}</label>
+              ))}
+            </fieldset>
             <button type="submit" disabled={isPaying}>{isPaying ? "PLEASE WAIT..." : "PROCEED TO PAYMENT"}</button>
           </div>
         </div>

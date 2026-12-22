@@ -1,0 +1,1059 @@
+diff --git a/admin/src/App.tsx b/admin/src/App.tsx
+index 3df3d9d..4499bfd 100644
+--- a/admin/src/App.tsx
++++ b/admin/src/App.tsx
+@@ -11,6 +11,7 @@ import Orders from "./pages/Orders/Orders";
+ import FoodList from "./pages/FoodList/FoodList";
+ import AddItem from "./pages/AddItem/AddItem";
+ import Users from "./pages/Users/Users";
++import People from "./pages/People/People";
+ import Login from "./pages/Login/Login";
+ import Settings from "./pages/Settings/Settings";
+ 
+@@ -26,6 +27,7 @@ const AdminLayout = () => (
+                     <Route path="/orders" element={<Orders />} />
+                     <Route path="/food-list" element={<FoodList />} />
+                     <Route path="/add-item" element={<AddItem />} />
++                    <Route path="/people" element={<People />} />
+                     <Route path="/users" element={<Users />} />
+                     <Route path="/settings" element={<Settings />} />
+                 </Routes>
+diff --git a/admin/src/components/Sidebar/Sidebar.tsx b/admin/src/components/Sidebar/Sidebar.tsx
+index 0a4ac48..fc3dbcb 100644
+--- a/admin/src/components/Sidebar/Sidebar.tsx
++++ b/admin/src/components/Sidebar/Sidebar.tsx
+@@ -9,6 +9,7 @@ const Sidebar = () => {
+     const adminNavItems = [
+         { icon: '🍔', label: 'Food Items', path: '/food-list' },
+         { icon: '➕', label: 'Add Item', path: '/add-item' },
++        { icon: '🏪', label: 'Customers and sellers', path: '/people' },
+         { icon: '👥', label: 'Users', path: '/users' },
+     ];
+ 
+diff --git a/admin/src/pages/People/People.tsx b/admin/src/pages/People/People.tsx
+new file mode 100644
+index 0000000..50e07bc
+--- /dev/null
++++ b/admin/src/pages/People/People.tsx
+@@ -0,0 +1,36 @@
++import { useEffect, useState } from "react";
++import { toast } from "react-toastify";
++import { api } from "../../lib/api/api";
++
++const People = () => {
++  const [list, setList] = useState<any[]>([]);
++  const load = () => api.get("/api/admin/people").then((r) => setList(r.data.data))
++    .catch(() => toast.error("Could not load people. Refresh to try again."));
++  useEffect(() => { load(); }, []);
++
++  const change = (userId: string, role: string) =>
++    api.post("/api/admin/role", { userId, role }).then(load).catch(() => toast.error("Role was not changed"));
++
++  return (
++    <div>
++      {[["user", "Customers", "Spent"], ["seller", "Sellers", "Sales"]].map(([role, title, money]) => (
++        <section key={role} style={{ marginBottom: 32, overflowX: "auto" }}>
++          <h2>{title}</h2>
++          <table style={{ width: "100%", textAlign: "left" }}>
++            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>City</th><th>Orders</th><th>{money}</th>{role === "seller" && <th>Dishes</th>}<th /></tr></thead>
++            <tbody>
++              {list.filter((p) => p.role === role).map((p) => (
++                <tr key={p.id}>
++                  <td>{p.name}</td><td>{p.email}</td><td>{p.phone || "-"}</td><td>{p.city || "-"}</td><td>{p.orders}</td><td>₹{p.amount.toFixed(2)}</td>
++                  {role === "seller" && <td>{p.dishes}</td>}
++                  <td><button onClick={() => change(p.id, role === "user" ? "seller" : "user")}>{role === "user" ? "Make seller" : "Remove seller access"}</button></td>
++                </tr>
++              ))}
++            </tbody>
++          </table>
++        </section>
++      ))}
++    </div>
++  );
++};
++export default People;
+diff --git a/backend/controllers/foodController.js b/backend/controllers/foodController.js
+index 9054682..d11e444 100644
+--- a/backend/controllers/foodController.js
++++ b/backend/controllers/foodController.js
+@@ -2,6 +2,8 @@ import foodModel from "../models/foodModel.js";
+ import fs from "fs";
+ import { successResponse, errorResponse } from "../utils/response.js";
+ 
++export const finalPrice = (f) => Math.round(f.price * (100 - (f.discount || 0))) / 100;
++
+ // Add food item
+ const addFood = async (req, res) => {
+     try {
+@@ -35,6 +37,7 @@ const addFood = async (req, res) => {
+             description,
+             price: Number(price),
+             category,
++            sellerId: req.sellerId,
+             image: image_filename   // will be null if no file uploaded
+         });
+ 
+@@ -51,7 +54,7 @@ const addFood = async (req, res) => {
+ const listFood = async (req, res) => {
+     try {
+         const food = await foodModel.find({});
+-        return successResponse(res, "Food items fetched", food);
++        return successResponse(res, "Food items fetched", food.map((f) => ({ ...f.toObject(), price: finalPrice(f), originalPrice: f.price })));
+     } catch (error) {
+         console.log(error);
+         return errorResponse(res, "Error fetching food items");
+diff --git a/backend/controllers/orderController.js b/backend/controllers/orderController.js
+index 4a8f006..a74bbf2 100644
+--- a/backend/controllers/orderController.js
++++ b/backend/controllers/orderController.js
+@@ -5,6 +5,7 @@ import userModel from "../models/userModel.js";
+ import { createRazorpayOrder } from "../services/razorpayService.js";
+ import { successResponse, errorResponse } from "../utils/response.js";
+ import { DELIVERY_CHARGE, PLATFORM_FEE, ORDER_STATUSES } from "../config/constants.js";
++import { finalPrice } from "./foodController.js";
+ import crypto from "crypto";
+ 
+ // place order from frontend
+@@ -12,6 +13,7 @@ import crypto from "crypto";
+ const placeOrder = async (req, res) => {
+     try {
+         const { items, address } = req.body;
++        const cod = req.body.paymentMethod === "cod";
+ 
+         if (!Array.isArray(items) || items.length === 0 || !address || typeof address !== "object") {
+             return errorResponse(res, "Items and address are required", 400);
+@@ -34,7 +36,8 @@ const placeOrder = async (req, res) => {
+             orderItems.push({
+                 _id: String(food._id),
+                 name: food.name,
+-                price: food.price,
++                price: finalPrice(food),
++                sellerId: food.sellerId,
+                 image: food.image,
+                 quantity: item.quantity
+             });
+@@ -43,17 +46,23 @@ const placeOrder = async (req, res) => {
+         const subtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+         const amount = subtotal + DELIVERY_CHARGE + PLATFORM_FEE;
+ 
+-        const razorpayOrder = await createRazorpayOrder(amount);
++        const razorpayOrder = cod ? null : await createRazorpayOrder(amount);
+ 
+         const newOrder = new orderModel({
+             userId: req.userId,
+             items: orderItems,
+             amount,
+             address,
+-            razorpayOrderId: razorpayOrder.id
++            razorpayOrderId: razorpayOrder?.id,
++            paymentMethod: cod ? "cod" : "online"
+         });
+         await newOrder.save();
+ 
++        if (cod) {
++            await userModel.findByIdAndUpdate(req.userId, { cartData: {} });
++            return successResponse(res, "Order Placed", { db_order_id: newOrder._id, total: amount }, 201);
++        }
++
+         return successResponse(res, "Order Created", {
+             key_id: process.env.RAZORPAY_KEY_ID,
+             order_id: razorpayOrder.id,
+@@ -107,7 +116,7 @@ const verifyOrder = async (req, res) => {
+ // user orders for frontend
+ const userOrders = async (req, res) => {
+     try {
+-        const orders = await orderModel.find({ userId: req.userId, payment: true }).sort({ date: -1 });
++        const orders = await orderModel.find({ userId: req.userId, $or: [{ payment: true }, { paymentMethod: "cod" }] }).sort({ date: -1 });
+         return successResponse(res, "Orders Fetched", orders);
+     } catch (error) {
+         console.log(error);
+@@ -134,6 +143,7 @@ const updateStatus = async (req, res) => {
+             return errorResponse(res, "Invalid order or status", 400);
+         }
+         await orderModel.findByIdAndUpdate(orderId, { status });
++        if (status === "Delivered") await orderModel.updateOne({ _id: orderId, paymentMethod: "cod" }, { payment: true });
+         return successResponse(res, "Status Updated");
+     } catch (error) {
+         console.log(error);
+diff --git a/backend/controllers/userController.js b/backend/controllers/userController.js
+index 894237b..95463df 100644
+--- a/backend/controllers/userController.js
++++ b/backend/controllers/userController.js
+@@ -34,6 +34,7 @@ const loginUser = async (req, res) => {
+             user: {
+                 name: user.name,
+                 email: user.email,
++                role: user.role,
+                 id: user._id,
+                 isAdmin: Boolean(user.isAdmin)
+             }
+diff --git a/backend/models/foodModel.js b/backend/models/foodModel.js
+index dbcef49..da43532 100644
+--- a/backend/models/foodModel.js
++++ b/backend/models/foodModel.js
+@@ -5,7 +5,9 @@ const foodSchema = new mongoose.Schema({
+     description: { type: String,  },
+     price: { type: Number, required: true },
+     image: { type: String, required: true}, // optional
+-    category: { type: String, required: true }
++    category: { type: String, required: true },
++    discount: { type: Number, default: 0, min: 0, max: 90 },
++    sellerId: { type: String }
+ });
+ 
+ const foodModel =
+diff --git a/backend/models/orderModel.js b/backend/models/orderModel.js
+index 2853145..1688ba1 100644
+--- a/backend/models/orderModel.js
++++ b/backend/models/orderModel.js
+@@ -8,6 +8,7 @@ const orderSchema = new mongoose.Schema({
+     status: { type: String, default: "Food Processing" },
+     date: { type: Date, default: Date.now },
+     razorpayOrderId: { type: String },
++    paymentMethod: { type: String, enum: ["online", "cod"], default: "online" },
+     payment: { type: Boolean, default: false }
+ });
+ 
+diff --git a/backend/models/userModel.js b/backend/models/userModel.js
+index 29eed1a..316f1d4 100644
+--- a/backend/models/userModel.js
++++ b/backend/models/userModel.js
+@@ -5,6 +5,7 @@ const userSchema = new mongoose.Schema({
+     email: { type: String, required: true, unique: true },
+     password: { type: String, required: true },
+     cartData: { type: Object, default: {} },
++    role: { type: String, enum: ["user", "seller"], default: "user" },
+     isAdmin: { type: Boolean, default: false },
+     isVerified: { type: Boolean, default: false },
+     addresses: [{
+diff --git a/backend/routes/foodRoutes.js b/backend/routes/foodRoutes.js
+index 0e5526b..1f0398f 100644
+--- a/backend/routes/foodRoutes.js
++++ b/backend/routes/foodRoutes.js
+@@ -27,6 +27,8 @@ const uploadImage = (req, res, next) =>
+     error ? res.status(400).json({ success: false, message: error.message }) : next());
+ 
+ 
++export { uploadImage };
++
+ // Public route
+ foodRouter.get("/list", listFood);
+ 
+diff --git a/backend/routes/panelRoute.js b/backend/routes/panelRoute.js
+new file mode 100644
+index 0000000..69d32ec
+--- /dev/null
++++ b/backend/routes/panelRoute.js
+@@ -0,0 +1,79 @@
++import express from "express";
++import mongoose from "mongoose";
++import auth from "../middleware/auth.js";
++import adminAuth from "../middleware/adminAuth.js";
++import food from "../models/foodModel.js";
++import orders from "../models/orderModel.js";
++import users from "../models/userModel.js";
++import { addFood } from "../controllers/foodController.js";
++import { uploadImage } from "./foodRoutes.js";
++import { ORDER_STATUSES } from "../config/constants.js";
++
++const router = express.Router();
++const placed = { $or: [{ payment: true }, { paymentMethod: "cod" }] };
++const fail = (res, code, message) => res.status(code).json({ success: false, message });
++
++const seller = async (req, res, next) => {
++  const user = await users.findById(req.userId);
++  if (user?.role !== "seller") return fail(res, 403, "Seller access required");
++  req.sellerId = String(user._id);
++  next();
++};
++const s = [auth, seller];
++
++router.get("/seller/foods", s, async (req, res) =>
++  res.json({ success: true, data: await food.find({ sellerId: req.sellerId }) }));
++router.post("/seller/foods", s, uploadImage, addFood);
++router.patch("/seller/foods/:id", s, async (req, res) => {
++  const price = Number(req.body.price), discount = Number(req.body.discount);
++  if (!mongoose.isValidObjectId(req.params.id) || !(price > 0) || !(discount >= 0 && discount <= 90))
++    return fail(res, 400, "Enter a price above 0 and a discount from 0 to 90");
++  const item = await food.findOneAndUpdate({ _id: req.params.id, sellerId: req.sellerId }, { price, discount });
++  item ? res.json({ success: true }) : fail(res, 404, "Dish not found");
++});
++router.delete("/seller/foods/:id", s, async (req, res) => {
++  if (!mongoose.isValidObjectId(req.params.id)) return fail(res, 400, "Invalid dish");
++  await food.deleteOne({ _id: req.params.id, sellerId: req.sellerId });
++  res.json({ success: true });
++});
++
++router.get("/seller/orders", s, async (req, res) => {
++  const list = await orders.find({ "items.sellerId": req.sellerId, ...placed }).sort({ date: -1 }).lean();
++  res.json({ success: true, data: list.map((o) => {
++    const items = o.items.filter((i) => i.sellerId === req.sellerId);
++    return { _id: o._id, date: o.date, status: o.status, paymentMethod: o.paymentMethod, address: o.address,
++      items, total: items.reduce((t, i) => t + i.price * i.quantity, 0), canUpdate: items.length === o.items.length };
++  }) });
++});
++router.post("/seller/orders/status", s, async (req, res) => {
++  const { orderId, status } = req.body;
++  if (!mongoose.isValidObjectId(orderId) || !ORDER_STATUSES.includes(status)) return fail(res, 400, "Invalid status");
++  const order = await orders.findOne({ _id: orderId, ...placed });
++  if (!order || !order.items.every((i) => i.sellerId === req.sellerId)) return fail(res, 403, "Only the admin can update this order");
++  order.status = status;
++  if (status === "Delivered") order.payment = true;
++  await order.save();
++  res.json({ success: true });
++});
++
++router.get("/admin/people", auth, adminAuth, async (req, res) => {
++  const [people, list, foods] = await Promise.all([
++    users.find({ isAdmin: { $ne: true } }).select("name email role addresses").lean(),
++    orders.find(placed).lean(), food.find().lean()]);
++  res.json({ success: true, data: people.map((u) => {
++    const id = String(u._id), isSeller = u.role === "seller";
++    const mine = list.filter((o) => isSeller ? o.items.some((i) => i.sellerId === id) : o.userId === id);
++    const amount = mine.filter((o) => o.payment).reduce((t, o) => t + (isSeller
++      ? o.items.filter((i) => i.sellerId === id).reduce((a, i) => a + i.price * i.quantity, 0) : o.amount), 0);
++    return { id, name: u.name, email: u.email, role: isSeller ? "seller" : "user", orders: mine.length, amount,
++      dishes: foods.filter((f) => f.sellerId === id).length, phone: u.addresses?.[0]?.phone, city: u.addresses?.[0]?.city };
++  }) });
++});
++router.post("/admin/role", auth, adminAuth, async (req, res) => {
++  const { userId, role } = req.body;
++  if (!mongoose.isValidObjectId(userId) || !["user", "seller"].includes(role)) return fail(res, 400, "Invalid request");
++  await users.findByIdAndUpdate(userId, { role });
++  res.json({ success: true });
++});
++
++export default router;
+diff --git a/backend/server.js b/backend/server.js
+index b5b5710..d5e5ea2 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -23,6 +23,8 @@ import userRouter from "./routes/userRoute.js";
+ import cartRouter from "./routes/cartRoute.js";
+ import orderRouter from "./routes/orderRoute.js";
+ 
++import panelRouter from "./routes/panelRoute.js";
++
+ // Controllers & Middleware
+ import { getDashboardStats } from "./controllers/statsController.js";
+ import authMiddleware from "./middleware/auth.js";
+@@ -83,6 +85,7 @@ app.use("/api/food", foodRouter);
+ app.use("/api/user", userRouter);
+ app.use("/api/cart", cartRouter);
+ app.use("/api/order", orderRouter);
++app.use("/api", panelRouter);
+ 
+ // Admin stats (protected)
+ app.get("/api/stats", authMiddleware, adminAuth, getDashboardStats);
+diff --git a/frontend/src/components/LoginPopup/LoginPopup.tsx b/frontend/src/components/LoginPopup/LoginPopup.tsx
+index 78eed44..430a6f0 100644
+--- a/frontend/src/components/LoginPopup/LoginPopup.tsx
++++ b/frontend/src/components/LoginPopup/LoginPopup.tsx
+@@ -34,7 +34,8 @@ const LoginPopup = ({ setShowLogin }: LoginPopupProps) => {
+ 
+     try {
+       if (currState === "Login") {
+-        await login(formData.email, formData.password)
++        const me = await login(formData.email, formData.password)
++        if (me?.role === "seller") { navigate("/seller"); return }
+       } else {
+         if (!formData.name) {
+           setError("Name is required")
+diff --git a/frontend/src/components/context/AuthContext/AuthContext.tsx b/frontend/src/components/context/AuthContext/AuthContext.tsx
+index bfc6520..963fc55 100644
+--- a/frontend/src/components/context/AuthContext/AuthContext.tsx
++++ b/frontend/src/components/context/AuthContext/AuthContext.tsx
+@@ -44,13 +44,14 @@ export const AuthProvider = ({ children }) => {
+         const { token: newToken, user: loggedInUser, isAdmin } = response.data.data;
+         const userData = {
+           ...loggedInUser,
+-          role: isAdmin ? "admin" : "user",
++          role: isAdmin ? "admin" : loggedInUser.role || "user",
+           avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(loggedInUser.name)}&background=f97316&color=fff`
+         };
+ 
+         await startSession(newToken);
+         localStorage.setItem("authUser", JSON.stringify(userData));
+         setUser(userData);
++        return userData;
+       } else {
+         throw new Error(response.data.message);
+       }
+diff --git a/frontend/src/pages/Login/Login.tsx b/frontend/src/pages/Login/Login.tsx
+index a0c59ae..4b72b60 100644
+--- a/frontend/src/pages/Login/Login.tsx
++++ b/frontend/src/pages/Login/Login.tsx
+@@ -33,7 +33,8 @@ const Login = () => {
+ 
+     try {
+       if (authMode === "login") {
+-        await login(formData.email, formData.password);
++        const me = await login(formData.email, formData.password);
++        if (me?.role === "seller") { navigate("/seller"); return }
+       } else {
+         if (!formData.name) {
+           setError("Name is required");
+diff --git a/frontend/src/pages/PlaceOrder/PlaceOrder.tsx b/frontend/src/pages/PlaceOrder/PlaceOrder.tsx
+index 145317e..1709e3e 100644
+--- a/frontend/src/pages/PlaceOrder/PlaceOrder.tsx
++++ b/frontend/src/pages/PlaceOrder/PlaceOrder.tsx
+@@ -43,6 +43,7 @@ const PlaceOrder = () => {
+     setData(data => ({ ...data, [name]: value }));
+   }
+ 
++  const [method, setMethod] = useState("online");
+   const [isPaying, setIsPaying] = useState(false);
+ 
+   const placeOrder = async (event) => {
+@@ -58,13 +59,19 @@ const PlaceOrder = () => {
+         await axios.post(url + "/api/user/addresses/add", { address: data }, { headers: { token } })
+           .catch((error) => console.log(error));
+       }
+-      const response = await axios.post(url + "/api/order/place", { address: data, items }, { headers: { token } });
++      const response = await axios.post(url + "/api/order/place", { address: data, items, paymentMethod: method }, { headers: { token } });
+       if (!response.data.success) {
+         alert(response.data.message || "Error placing order");
+         return;
+       }
+       const { key_id, order_id, amount, currency, db_order_id, total } = response.data.data;
+ 
++      if (method === "cod") {
++        setCartItems({});
++        navigate("/order-confirmation", { replace: true, state: { orderId: db_order_id, total, paymentMethod: "Cash on Delivery", address: `${data.street}, ${data.city}` } });
++        return;
++      }
++
+       // Razorpay Integration
+       const options = {
+         key: key_id,
+@@ -205,6 +212,12 @@ const PlaceOrder = () => {
+               <p>₹{total}</p>
+             </div>
+ 
++            <fieldset className="my-4 flex gap-4">
++              <legend className="font-medium">Payment method</legend>
++              {[["online", "UPI, card or net banking"], ["cod", "Cash on delivery"]].map(([v, label]) => (
++                <label key={v}><input type="radio" checked={method === v} onChange={() => setMethod(v)} /> {label}</label>
++              ))}
++            </fieldset>
+             <button type="submit" disabled={isPaying}>{isPaying ? "PLEASE WAIT..." : "PROCEED TO PAYMENT"}</button>
+           </div>
+         </div>
+diff --git a/frontend/src/pages/seller/SellerDashboard.tsx b/frontend/src/pages/seller/SellerDashboard.tsx
+index f9308ee..beecfbd 100644
+--- a/frontend/src/pages/seller/SellerDashboard.tsx
++++ b/frontend/src/pages/seller/SellerDashboard.tsx
+@@ -1,6 +1,6 @@
+ import React from 'react';
+ import { Link, Outlet, useLocation } from 'react-router-dom';
+-import { LayoutDashboard, ShoppingBag, Utensils, DollarSign, Settings, ChevronRight } from 'lucide-react';
++import { LayoutDashboard, ShoppingBag, Utensils, ChevronRight } from 'lucide-react';
+ import Navbar from '../../components/layout/Navbar/Navbar';
+ import Footer from '../../components/layout/Footer/Footer';
+ 
+@@ -8,11 +8,9 @@ const SellerDashboard = () => {
+   const location = useLocation();
+ 
+   const menuItems = [
+-    { icon: LayoutDashboard, label: 'Dashboard', path: '/seller/dashboard' },
++    { icon: LayoutDashboard, label: 'Dashboard', path: '/seller' },
+     { icon: ShoppingBag, label: 'Orders', path: '/seller/orders' },
+-    { icon: Utensils, label: 'Menu Items', path: '/seller/menu' },
+-    { icon: DollarSign, label: 'Earnings', path: '/seller/earnings' },
+-    { icon: Settings, label: 'Settings', path: '/seller/settings' },
++    { icon: Utensils, label: 'Menu and offers', path: '/seller/menu' },
+   ];
+ 
+   const isActive = (path: string) => location.pathname === path;
+@@ -20,9 +18,9 @@ const SellerDashboard = () => {
+   return (
+     <div className="min-h-screen bg-neutral-50 dark:bg-black flex flex-col transition-colors duration-300">
+       <Navbar />
+-      <div className="pt-24 flex-grow px-4 lg:px-8 max-w-7xl mx-auto w-full flex gap-8">
++      <div className="pt-24 flex-grow px-4 lg:px-8 max-w-7xl mx-auto w-full flex flex-col lg:flex-row gap-8">
+         {/* Sidebar */}
+-        <aside className="hidden lg:block w-72 flex-shrink-0 sticky top-24 h-fit">
++        <aside className="w-full lg:w-72 flex-shrink-0 sticky top-24 h-fit">
+           <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-neutral-100 dark:border-neutral-800 p-6">
+             <div className="pb-6 border-b border-neutral-100 dark:border-neutral-800 mb-6">
+               <h2 className="text-xl font-black text-neutral-900 dark:text-white">Seller Hub</h2>
+@@ -50,33 +48,7 @@ const SellerDashboard = () => {
+ 
+         {/* Main Content */}
+         <main className="flex-1 min-w-0 pb-10">
+-          {location.pathname === '/seller/dashboard' ? (
+-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+-                {/* Basic Stats Overview */}
+-                <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm border border-neutral-100 dark:border-neutral-800">
+-                  <p className="text-gray-500 dark:text-neutral-400 mb-1 text-sm font-medium">Today's Sales</p>
+-                  <h3 className="text-3xl font-black text-neutral-900 dark:text-white">₹12,450</h3>
+-                </div>
+-                <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm border border-neutral-100 dark:border-neutral-800">
+-                  <p className="text-gray-500 dark:text-neutral-400 mb-1 text-sm font-medium">Active Orders</p>
+-                  <h3 className="text-3xl font-black text-neutral-900 dark:text-white">8</h3>
+-                </div>
+-                <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm border border-neutral-100 dark:border-neutral-800">
+-                  <p className="text-gray-500 dark:text-neutral-400 mb-1 text-sm font-medium">Total Menu Items</p>
+-                  <h3 className="text-3xl font-black text-neutral-900 dark:text-white">45</h3>
+-                </div>
+-              </div>
+-
+-              <div className="bg-white dark:bg-neutral-900 rounded-[24px] p-8 border border-neutral-100 dark:border-neutral-800 text-center py-20">
+-                <div className="w-16 h-16 bg-neutral-100 dark:bg-neutral-800 rounded-full flex items-center justify-center mx-auto mb-4">
+-                  <LayoutDashboard className="text-neutral-400" size={32} />
+-                </div>
+-                <h3 className="text-xl font-bold text-neutral-900 dark:text-white mb-2">Detailed Analytics Coming Soon</h3>
+-                <p className="text-neutral-500 dark:text-neutral-400">We are working on bringing you detailed charts and insights.</p>
+-              </div>
+-            </div>
+-          ) : <Outlet />}
++          <Outlet />
+         </main>
+       </div>
+       <Footer />
+diff --git a/frontend/src/pages/seller/SellerMenuManagement.tsx b/frontend/src/pages/seller/SellerMenuManagement.tsx
+deleted file mode 100644
+index 547027a..0000000
+--- a/frontend/src/pages/seller/SellerMenuManagement.tsx
++++ /dev/null
+@@ -1,262 +0,0 @@
+-import React, { useState, useEffect } from 'react';
+-import axios from 'axios';
+-import { useStore } from '../../context/StoreContext';
+-import { Plus, Trash2, LayoutGrid, List, Upload, X } from 'lucide-react';
+-
+-const SellerMenuManagement = () => {
+-    const { url, food_list, fetchFoodList } = useStore();
+-    const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+-
+-    // Form state
+-    const [image, setImage] = useState<File | null>(null);
+-    const [data, setData] = useState({
+-        name: "",
+-        description: "",
+-        price: "",
+-        category: "Salad"
+-    });
+-
+-    const onChangeHandler = (event: any) => {
+-        const name = event.target.name;
+-        const value = event.target.value;
+-        setData(data => ({ ...data, [name]: value }));
+-    }
+-
+-    const onSubmitHandler = async (event: any) => {
+-        event.preventDefault();
+-        const formData = new FormData();
+-        formData.append("name", data.name);
+-        formData.append("description", data.description);
+-        formData.append("price", String(data.price));
+-        formData.append("category", data.category);
+-        if (image) {
+-            formData.append("image", image);
+-        }
+-
+-        try {
+-            const response = await axios.post(`${url}/api/food/add`, formData);
+-            if (response.data.success) {
+-                setData({
+-                    name: "",
+-                    description: "",
+-                    price: "",
+-                    category: "Salad"
+-                });
+-                setImage(null);
+-                setIsAddModalOpen(false);
+-                fetchFoodList(); // Refresh list
+-                alert("Food item added successfully!");
+-            } else {
+-                alert(response.data.message);
+-            }
+-        } catch (error) {
+-            console.error("Error adding food:", error);
+-            alert("Failed to add food item");
+-        }
+-    }
+-
+-    const removeFood = async (foodId: string) => {
+-        if (!window.confirm("Are you sure you want to remove this item?")) return;
+-
+-        try {
+-            const response = await axios.post(`${url}/api/food/remove`, { id: foodId });
+-            if (response.data.success) {
+-                fetchFoodList();
+-                alert("Item removed successfully");
+-            } else {
+-                alert("Error removing item");
+-            }
+-        } catch (error) {
+-            console.error("Error removing food:", error);
+-        }
+-    }
+-
+-    return (
+-        <div className="p-1 md:p-6 space-y-8 animate-in fade-in duration-500">
+-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+-                <div>
+-                    <h1 className="text-3xl font-black text-neutral-900 dark:text-white">Menu Management</h1>
+-                    <p className="text-neutral-500 dark:text-neutral-400">Add, edit or remove dishes from your restaurant</p>
+-                </div>
+-                <div className="flex items-center gap-3">
+-                    <div className="flex bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl">
+-                        <button
+-                            onClick={() => setViewMode('grid')}
+-                            className={`p-2 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-white dark:bg-neutral-700 shadow-sm text-orange-500' : 'text-neutral-400'}`}
+-                        >
+-                            <LayoutGrid size={20} />
+-                        </button>
+-                        <button
+-                            onClick={() => setViewMode('list')}
+-                            className={`p-2 rounded-lg transition-all ${viewMode === 'list' ? 'bg-white dark:bg-neutral-700 shadow-sm text-orange-500' : 'text-neutral-400'}`}
+-                        >
+-                            <List size={20} />
+-                        </button>
+-                    </div>
+-                    <button
+-                        onClick={() => setIsAddModalOpen(true)}
+-                        className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-orange-500/20 active:scale-95"
+-                    >
+-                        <Plus size={20} /> Add New Dish
+-                    </button>
+-                </div>
+-            </div>
+-
+-            {/* Food Items List */}
+-            {viewMode === 'grid' ? (
+-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+-                    {food_list.map((item: any) => (
+-                        <div key={item._id} className="bg-white dark:bg-neutral-900 rounded-[24px] border border-neutral-100 dark:border-neutral-800 overflow-hidden group shadow-sm hover:shadow-xl transition-all duration-300">
+-                            <div className="relative aspect-video overflow-hidden">
+-                                <img
+-                                    src={item.image ? (item.image.startsWith('http') ? item.image : `${url}/images/${item.image}`) : 'https://placehold.co/600x400?text=No+Image'}
+-                                    alt={item.name}
+-                                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+-                                />
+-                                <button
+-                                    onClick={() => removeFood(item._id)}
+-                                    className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/90 dark:bg-neutral-800/90 backdrop-blur-md flex items-center justify-center text-red-500 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500 hover:text-white"
+-                                >
+-                                    <Trash2 size={18} />
+-                                </button>
+-                                <div className="absolute top-4 left-4 px-3 py-1 bg-white/90 dark:bg-neutral-800/90 backdrop-blur-md rounded-lg text-xs font-bold text-neutral-600 dark:text-neutral-300 shadow-sm">
+-                                    {item.category}
+-                                </div>
+-                            </div>
+-                            <div className="p-6">
+-                                <div className="flex items-start justify-between mb-2">
+-                                    <h3 className="text-xl font-black text-neutral-900 dark:text-white line-clamp-1">{item.name}</h3>
+-                                    <span className="text-xl font-black text-orange-500">₹{item.price}</span>
+-                                </div>
+-                                <p className="text-neutral-500 dark:text-neutral-400 text-sm line-clamp-2 mb-4">{item.description}</p>
+-                            </div>
+-                        </div>
+-                    ))}
+-                </div>
+-            ) : (
+-                <div className="bg-white dark:bg-neutral-900 rounded-[24px] border border-neutral-100 dark:border-neutral-800 overflow-hidden">
+-                    <table className="w-full text-left">
+-                        <thead>
+-                            <tr className="border-b border-neutral-100 dark:border-neutral-800">
+-                                <th className="px-6 py-4 font-bold text-neutral-900 dark:text-white">Dish</th>
+-                                <th className="px-6 py-4 font-bold text-neutral-900 dark:text-white">Category</th>
+-                                <th className="px-6 py-4 font-bold text-neutral-900 dark:text-white">Price</th>
+-                                <th className="px-6 py-4 font-bold text-neutral-900 dark:text-white text-right">Actions</th>
+-                            </tr>
+-                        </thead>
+-                        <tbody>
+-                            {food_list.map((item: any) => (
+-                                <tr key={item._id} className="border-b border-neutral-50 dark:border-neutral-800/50 hover:bg-neutral-50 dark:hover:bg-neutral-800/30 transition-colors">
+-                                    <td className="px-6 py-4">
+-                                        <div className="flex items-center gap-4">
+-                                            <img
+-                                                src={item.image ? (item.image.startsWith('http') ? item.image : `${url}/images/${item.image}`) : 'https://placehold.co/100x100?text=No+Image'}
+-                                                alt=""
+-                                                className="w-12 h-12 rounded-xl object-cover"
+-                                            />
+-                                            <span className="font-bold text-neutral-900 dark:text-white">{item.name}</span>
+-                                        </div>
+-                                    </td>
+-                                    <td className="px-6 py-4">
+-                                        <span className="px-3 py-1 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs font-bold text-neutral-600 dark:text-neutral-300">
+-                                            {item.category}
+-                                        </span>
+-                                    </td>
+-                                    <td className="px-6 py-4 font-black">₹{item.price}</td>
+-                                    <td className="px-6 py-4 text-right">
+-                                        <button
+-                                            onClick={() => removeFood(item._id)}
+-                                            className="p-2 text-neutral-400 hover:text-red-500 transition-colors"
+-                                        >
+-                                            <Trash2 size={20} />
+-                                        </button>
+-                                    </td>
+-                                </tr>
+-                            ))}
+-                        </tbody>
+-                    </table>
+-                </div>
+-            )}
+-
+-            {/* Add Food Modal */}
+-            {isAddModalOpen && (
+-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+-                    <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsAddModalOpen(false)}></div>
+-                    <div className="relative bg-white dark:bg-neutral-900 w-full max-w-2xl rounded-[32px] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300">
+-                        <div className="flex items-center justify-between p-8 border-b border-neutral-100 dark:border-neutral-800">
+-                            <div>
+-                                <h3 className="text-2xl font-black text-neutral-900 dark:text-white">Add New Dish</h3>
+-                                <p className="text-neutral-500 dark:text-neutral-400">Fill in the details to list a new item</p>
+-                            </div>
+-                            <button onClick={() => setIsAddModalOpen(false)} className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors">
+-                                <X size={24} />
+-                            </button>
+-                        </div>
+-
+-                        <form onSubmit={onSubmitHandler} className="p-8 space-y-6">
+-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+-                                <div className="space-y-6">
+-                                    <div className="flex flex-col gap-2">
+-                                        <label className="text-sm font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest pl-1">Upload Image</label>
+-                                        <label htmlFor="image" className="relative group cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed border-neutral-200 dark:border-neutral-700 hover:border-orange-500 dark:hover:border-orange-500 transition-all aspect-video flex items-center justify-center bg-neutral-50 dark:bg-neutral-800">
+-                                            {image ? (
+-                                                <img src={URL.createObjectURL(image)} alt="" className="w-full h-full object-cover" />
+-                                            ) : (
+-                                                <div className="flex flex-col items-center gap-2 text-neutral-400 group-hover:text-orange-500 transition-colors">
+-                                                    <Upload size={32} />
+-                                                    <span className="font-bold">Choose File</span>
+-                                                </div>
+-                                            )}
+-                                        </label>
+-                                        <input onChange={(e) => setImage(e.target.files ? e.target.files[0] : null)} type="file" id="image" hidden />
+-                                    </div>
+-                                </div>
+-
+-                                <div className="space-y-6 text-black dark:text-white">
+-                                    <div className="flex flex-col gap-2">
+-                                        <label className="text-sm font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest pl-1">Product Name</label>
+-                                        <input onChange={onChangeHandler} value={data.name} name='name' type="text" placeholder="Type here" required className="w-full px-5 py-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:border-orange-500 dark:focus:border-orange-500 outline-none font-medium transition-all" />
+-                                    </div>
+-                                    <div className="flex flex-col gap-2">
+-                                        <label className="text-sm font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest pl-1">Product Description</label>
+-                                        <textarea onChange={onChangeHandler} value={data.description} name='description' rows={3} placeholder="Write content here" required className="w-full px-5 py-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:border-orange-500 dark:focus:border-orange-500 outline-none font-medium transition-all resize-none" />
+-                                    </div>
+-                                </div>
+-                            </div>
+-
+-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-black dark:text-white">
+-                                <div className="flex flex-col gap-2">
+-                                    <label className="text-sm font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest pl-1">Product Category</label>
+-                                    <select onChange={onChangeHandler} name='category' className="w-full px-5 py-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:border-orange-500 dark:focus:border-orange-500 outline-none font-medium transition-all appearance-none cursor-pointer">
+-                                        <option value="Salad">Salad</option>
+-                                        <option value="Rolls">Rolls</option>
+-                                        <option value="Deserts">Deserts</option>
+-                                        <option value="Sandwich">Sandwich</option>
+-                                        <option value="Cake">Cake</option>
+-                                        <option value="Pure Veg">Pure Veg</option>
+-                                        <option value="Pasta">Pasta</option>
+-                                        <option value="Noodles">Noodles</option>
+-                                    </select>
+-                                </div>
+-                                <div className="flex flex-col gap-2">
+-                                    <label className="text-sm font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest pl-1">Product Price</label>
+-                                    <div className="relative">
+-                                        <span className="absolute left-5 top-1/2 -translate-y-1/2 font-black text-neutral-400">₹</span>
+-                                        <input onChange={onChangeHandler} value={data.price} name='price' type="number" placeholder="20" required className="w-full pl-10 pr-5 py-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:border-orange-500 dark:focus:border-orange-500 outline-none font-black transition-all" />
+-                                    </div>
+-                                </div>
+-                            </div>
+-
+-                            <button type='submit' className="w-full bg-orange-500 hover:bg-orange-600 text-white py-4 rounded-2xl font-black text-xl shadow-xl shadow-orange-500/20 transition-all active:scale-[0.98] mt-4">
+-                                Add Dish to Menu
+-                            </button>
+-                        </form>
+-                    </div>
+-                </div>
+-            )}
+-        </div>
+-    );
+-};
+-
+-export default SellerMenuManagement;
+diff --git a/frontend/src/pages/seller/SellerOverview.tsx b/frontend/src/pages/seller/SellerOverview.tsx
+deleted file mode 100644
+index 0c26f0a..0000000
+--- a/frontend/src/pages/seller/SellerOverview.tsx
++++ /dev/null
+@@ -1,146 +0,0 @@
+-// src/pages/seller/SellerOverview.jsx
+-
+-import React from "react";
+-
+-import {
+-  Package,
+-  DollarSign,
+-  TrendingUp,
+-  Users,
+-  Clock,
+-  CheckCircle,
+-} from "lucide-react";
+-
+-const SellerOverview = () => {
+-  const stats = [
+-    {
+-      icon: Package,
+-      label: "Total Orders",
+-      value: "1,234",
+-      change: "+12%",
+-      positive: true,
+-    },
+-    {
+-      icon: DollarSign,
+-      label: "Revenue",
+-      value: "₹45,670",
+-      change: "+8%",
+-      positive: true,
+-    },
+-    {
+-      icon: TrendingUp,
+-      label: "Average Rating",
+-      value: "4.5",
+-      change: "+0.2",
+-      positive: true,
+-    },
+-    {
+-      icon: Users,
+-      label: "Customers",
+-      value: "856",
+-      change: "+15%",
+-      positive: true,
+-    },
+-  ];
+-
+-  const recentOrders = [
+-    {
+-      id: "ORD001",
+-      items: "Chicken Biryani x2",
+-      customer: "John D.",
+-      status: "preparing",
+-      total: 598,
+-    },
+-    {
+-      id: "ORD002",
+-      items: "Paneer Butter Masala",
+-      customer: "Sarah M.",
+-      status: "ready",
+-      total: 279,
+-    },
+-    {
+-      id: "ORD003",
+-      items: "Margherita Pizza",
+-      customer: "Mike K.",
+-      status: "delivered",
+-      total: 349,
+-    },
+-  ];
+-
+-  return (
+-    <div className="space-y-6">
+-      {/* Header */}
+-      <div className="flex items-center justify-between">
+-        <h1 className="text-2xl font-bold">Dashboard Overview</h1>
+-        <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-green-100 text-green-700">
+-          <CheckCircle size={18} />
+-          <span className="text-sm font-medium">Restaurant Open</span>
+-        </div>
+-      </div>
+-
+-      {/* Stats */}
+-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+-        {stats.map((stat) => (
+-          <div
+-            key={stat.label}
+-            className="bg-white rounded-xl shadow p-5"
+-          >
+-            <div className="flex items-center gap-4">
+-              <div className="w-12 h-12 rounded-lg bg-orange-100 flex items-center justify-center">
+-                <stat.icon className="text-orange-600" size={24} />
+-              </div>
+-              <div>
+-                <p className="text-xl font-bold">{stat.value}</p>
+-                <p className="text-sm text-gray-500">{stat.label}</p>
+-              </div>
+-            </div>
+-            <p
+-              className={`mt-2 text-sm ${
+-                stat.positive ? "text-green-600" : "text-red-600"
+-              }`}
+-            >
+-              {stat.change} from last month
+-            </p>
+-          </div>
+-        ))}
+-      </div>
+-
+-      {/* Recent Orders */}
+-      <div className="bg-white rounded-xl shadow p-6">
+-        <h2 className="font-bold mb-4">Recent Orders</h2>
+-        <div className="space-y-4">
+-          {recentOrders.map((order) => (
+-            <div
+-              key={order.id}
+-              className="flex items-center gap-4 p-4 rounded-lg bg-gray-50"
+-            >
+-              
+-              <Clock className="text-orange-600" size={28} />
+-              <div className="flex-1">
+-                <p className="font-medium">
+-                  {order.id} – {order.items}
+-                </p>
+-                <p className="text-sm text-gray-500">{order.customer}</p>
+-              </div>
+-              <span className="font-bold">₹{order.total}</span>
+-              <span
+-                className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${
+-                  order.status === "delivered"
+-                    ? "bg-green-100 text-green-700"
+-                    : order.status === "ready"
+-                    ? "bg-blue-100 text-blue-700"
+-                    : "bg-yellow-100 text-yellow-700"
+-                }`}
+-              >
+-                {order.status}
+-              </span>
+-            </div>
+-          ))}
+-        </div>
+-      </div>
+-    </div>
+-  );
+-};
+-
+-
+-export default SellerOverview;
+diff --git a/frontend/src/pages/seller/SellerPages.tsx b/frontend/src/pages/seller/SellerPages.tsx
+new file mode 100644
+index 0000000..fa672b8
+--- /dev/null
++++ b/frontend/src/pages/seller/SellerPages.tsx
+@@ -0,0 +1,92 @@
++import { useEffect, useState } from "react";
++import axios from "axios";
++import { useStore } from "../../context/StoreContext";
++
++const card = "bg-white dark:bg-neutral-900 dark:text-white rounded-2xl p-5 border border-neutral-200 dark:border-neutral-800";
++const field = "border rounded-lg px-3 py-2 bg-transparent";
++const button = "bg-orange-500 text-white rounded-lg px-4 py-2";
++const errorText = (e: any) => e.response?.data?.message || "Request failed. Try again.";
++
++function useSeller(path: string) {
++  const { url, token, fetchFoodList } = useStore();
++  const [list, setList] = useState<any[]>([]);
++  const config = { headers: { token } };
++  const load = () => axios.get(`${url}/api/seller/${path}`, config).then((r) => setList(r.data.data)).catch((e) => alert(errorText(e)));
++  useEffect(() => { load(); }, []);
++  const send = async (method: string, to: string, data?: any) => {
++    try {
++      await axios({ method, url: `${url}/api/seller/${to}`, data, ...config });
++      await load();
++      fetchFoodList();
++      return true;
++    } catch (e) { alert(errorText(e)); return false; }
++  };
++  return { list, send, url };
++}
++
++export function SellerHome() {
++  const orders = useSeller("orders").list;
++  const foods = useSeller("foods").list;
++  const stats = [
++    ["Paid sales", "₹" + orders.filter((o) => o.status === "Delivered" || o.paymentMethod !== "cod").filter((o) => o.status !== "Cancelled").reduce((t, o) => t + o.total, 0).toFixed(2)],
++    ["Active orders", orders.filter((o) => !["Delivered", "Cancelled"].includes(o.status)).length],
++    ["Menu items", foods.length],
++  ];
++  return <div className="grid md:grid-cols-3 gap-4">{stats.map(([label, value]) =>
++    <div key={label} className={card}><p>{label}</p><h3 className="text-3xl font-bold">{value}</h3></div>)}</div>;
++}
++
++export function SellerMenu() {
++  const { list, send, url } = useSeller("foods");
++  const add = async (e: any) => {
++    e.preventDefault();
++    const form = e.target;
++    if (await send("post", "foods", new FormData(form))) form.reset();
++  };
++  const update = (e: any, id: string) => {
++    e.preventDefault();
++    send("patch", `foods/${id}`, Object.fromEntries(new FormData(e.target)));
++  };
++  return (
++    <div className="space-y-4">
++      <form onSubmit={add} className={`${card} grid sm:grid-cols-2 gap-3`}>
++        <input name="name" placeholder="Dish name" required className={field} />
++        <input name="price" type="number" min="1" placeholder="Price (₹)" required className={field} />
++        <select name="category" className={field}>{["Salad", "Rolls", "Deserts", "Sandwich", "Cake", "Pure Veg", "Pasta", "Noodles"].map((c) => <option key={c}>{c}</option>)}</select>
++        <input name="image" type="file" accept="image/png,image/jpeg,image/webp" required className={field} />
++        <textarea name="description" placeholder="Description" required className={`${field} sm:col-span-2`} />
++        <button className={button}>Add dish</button>
++      </form>
++      {!list.length && <p className="dark:text-white">No dishes yet. Add your first one above.</p>}
++      {list.map((f) => (
++        <form key={f._id} onSubmit={(e) => update(e, f._id)} className={`${card} flex flex-wrap items-center gap-3`}>
++          <img src={`${url}/images/${f.image}`} alt="" className="w-14 h-14 rounded-lg object-cover" />
++          <b className="flex-1">{f.name}</b>
++          <label>Price ₹ <input name="price" type="number" step="0.01" defaultValue={f.price} className={`${field} w-24`} /></label>
++          <label>Discount % <input name="discount" type="number" min="0" max="90" defaultValue={f.discount || 0} className={`${field} w-20`} /></label>
++          <button className={button}>Save</button>
++          <button type="button" onClick={() => confirm(`Remove ${f.name}?`) && send("delete", `foods/${f._id}`)} className="text-red-500">Remove</button>
++        </form>
++      ))}
++    </div>
++  );
++}
++
++export function SellerOrders() {
++  const { list, send } = useSeller("orders");
++  if (!list.length) return <p className="dark:text-white">No orders yet.</p>;
++  return (
++    <div className="space-y-4">
++      {list.map((o) => (
++        <div key={o._id} className={card}>
++          <b>{o.items.map((i: any) => `${i.name} × ${i.quantity}`).join(", ")}</b>
++          <p>{o.address.firstName} {o.address.lastName}, {o.address.street}, {o.address.city}. {o.address.phone}</p>
++          <p>₹{o.total.toFixed(2)}, {o.paymentMethod === "cod" ? "cash on delivery" : "paid online"}, {new Date(o.date).toLocaleString()}</p>
++          <select value={o.status} disabled={!o.canUpdate} className={field} onChange={(e) => send("post", "orders/status", { orderId: o._id, status: e.target.value })}>
++            {["Food Processing", "Out for Delivery", "Delivered", "Cancelled"].map((v) => <option key={v}>{v}</option>)}
++          </select>
++        </div>
++      ))}
++    </div>
++  );
++}
+diff --git a/frontend/src/routes/AppRoutes.tsx b/frontend/src/routes/AppRoutes.tsx
+index 78f11ac..5f03ef0 100644
+--- a/frontend/src/routes/AppRoutes.tsx
++++ b/frontend/src/routes/AppRoutes.tsx
+@@ -30,6 +30,9 @@ import UserWallet from "../pages/user/UserWallet";
+ import UserSettings from "../pages/user/UserSettings";
+ import OrderConfirmation from "../pages/OrderConfirmation";
+ 
++import SellerDashboard from "../pages/seller/SellerDashboard";
++import { SellerHome, SellerMenu, SellerOrders } from "../pages/seller/SellerPages";
++
+ // Components
+ import PlaceholderPage from "../components/PlaceholderPage/PlaceholderPage";
+ 
+@@ -84,6 +87,12 @@ const AppRoutes = () => {
+         }
+       />
+ 
++      <Route path="/seller" element={<ProtectedRoute role="seller"><SellerDashboard /></ProtectedRoute>}>
++        <Route index element={<SellerHome />} />
++        <Route path="menu" element={<SellerMenu />} />
++        <Route path="orders" element={<SellerOrders />} />
++      </Route>
++
+       {/* 404 */}
+       <Route path="*" element={<NotFound />} />
+ 

@@ -1,0 +1,2609 @@
+diff --git a/admin/src/components/Charts/OrdersChart.tsx b/admin/src/components/Charts/OrdersChart.tsx
+deleted file mode 100644
+index e3470c7..0000000
+--- a/admin/src/components/Charts/OrdersChart.tsx
++++ /dev/null
+@@ -1,120 +0,0 @@
+-const OrdersChart = () => {
+-    // Sample data for multiple lines
+-    const lines = [
+-        {
+-            color: 'var(--primary)',
+-            data: [
+-                { x: 30, y: 100 },
+-                { x: 60, y: 80 },
+-                { x: 90, y: 90 },
+-                { x: 120, y: 60 },
+-                { x: 150, y: 50 },
+-                { x: 180, y: 55 },
+-            ],
+-        },
+-        {
+-            color: 'var(--gray-400)',
+-            data: [
+-                { x: 30, y: 120 },
+-                { x: 60, y: 110 },
+-                { x: 90, y: 105 },
+-                { x: 120, y: 95 },
+-                { x: 150, y: 85 },
+-                { x: 180, y: 80 },
+-            ],
+-        },
+-        {
+-            color: 'var(--secondary)',
+-            data: [
+-                { x: 30, y: 140 },
+-                { x: 60, y: 130 },
+-                { x: 90, y: 120 },
+-                { x: 120, y: 110 },
+-                { x: 150, y: 100 },
+-                { x: 180, y: 95 },
+-            ],
+-        },
+-    ];
+-
+-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
+-
+-    const createPath = (data: { x: number; y: number }[]) => {
+-        return data.map((point, index) =>
+-            `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`
+-        ).join(' ');
+-    };
+-
+-    return (
+-        <div className="order-sales-card">
+-            <div className="order-sales-header">
+-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+-                    <div>
+-                        <h4>Order sales</h4>
+-                        <div className="order-sales-value">
+-                            <h2>₹10,090.34</h2>
+-                            <span className="trend-badge positive">
+-                                ↑ +5.1% this week
+-                            </span>
+-                        </div>
+-                    </div>
+-                    <div className="date-selector">
+-                        📅 May 1, 2023 ▼
+-                    </div>
+-                </div>
+-            </div>
+-
+-            <div style={{ height: '180px' }}>
+-                <svg className="svg-chart" viewBox="0 0 220 180" preserveAspectRatio="xMidYMid meet">
+-                    {/* Grid lines */}
+-                    <line x1="30" y1="40" x2="190" y2="40" className="chart-grid-line" />
+-                    <line x1="30" y1="80" x2="190" y2="80" className="chart-grid-line" />
+-                    <line x1="30" y1="120" x2="190" y2="120" className="chart-grid-line" />
+-
+-                    {/* Y-axis labels */}
+-                    <text x="20" y="45" className="chart-axis-label" textAnchor="end">60k</text>
+-                    <text x="20" y="85" className="chart-axis-label" textAnchor="end">40k</text>
+-                    <text x="20" y="125" className="chart-axis-label" textAnchor="end">20k</text>
+-                    <text x="20" y="160" className="chart-axis-label" textAnchor="end">0</text>
+-
+-                    {/* X-axis labels */}
+-                    {months.map((month, index) => (
+-                        <text
+-                            key={month}
+-                            x={30 + (index * 32)}
+-                            y="175"
+-                            className="chart-axis-label"
+-                            textAnchor="middle"
+-                        >
+-                            {month}
+-                        </text>
+-                    ))}
+-
+-                    {/* Lines */}
+-                    {lines.map((line, lineIndex) => (
+-                        <path
+-                            key={lineIndex}
+-                            d={createPath(line.data)}
+-                            fill="none"
+-                            stroke={line.color}
+-                            strokeWidth="2.5"
+-                            strokeLinecap="round"
+-                            strokeLinejoin="round"
+-                        />
+-                    ))}
+-
+-                    {/* Highlight point on primary line */}
+-                    <circle
+-                        cx={120}
+-                        cy={60}
+-                        r="6"
+-                        fill="var(--white)"
+-                        stroke="var(--primary)"
+-                        strokeWidth="3"
+-                    />
+-                </svg>
+-            </div>
+-        </div>
+-    );
+-};
+-
+-export default OrdersChart;
+diff --git a/admin/src/components/Charts/SalesChart.tsx b/admin/src/components/Charts/SalesChart.tsx
+deleted file mode 100644
+index 50b278d..0000000
+--- a/admin/src/components/Charts/SalesChart.tsx
++++ /dev/null
+@@ -1,122 +0,0 @@
+-const SalesChart = () => {
+-    // Sample data points for the chart
+-    const primaryData = [
+-        { x: 50, y: 180 },
+-        { x: 120, y: 160 },
+-        { x: 190, y: 140 },
+-        { x: 260, y: 180 },
+-        { x: 330, y: 120 },
+-        { x: 400, y: 80 },
+-        { x: 470, y: 100 },
+-        { x: 540, y: 60 },
+-    ];
+-
+-    const secondaryData = [
+-        { x: 50, y: 200 },
+-        { x: 120, y: 210 },
+-        { x: 190, y: 180 },
+-        { x: 260, y: 220 },
+-        { x: 330, y: 200 },
+-        { x: 400, y: 160 },
+-        { x: 470, y: 180 },
+-        { x: 540, y: 140 },
+-    ];
+-
+-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July'];
+-
+-    const createPath = (data: { x: number; y: number }[]) => {
+-        return data.map((point, index) =>
+-            `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`
+-        ).join(' ');
+-    };
+-
+-    const createAreaPath = (data: { x: number; y: number }[]) => {
+-        const linePath = createPath(data);
+-        return `${linePath} L ${data[data.length - 1].x} 250 L ${data[0].x} 250 Z`;
+-    };
+-
+-    return (
+-        <div className="chart-card">
+-            <div className="chart-card-header">
+-                <div className="chart-title-section">
+-                    <h3>Overview</h3>
+-                    <h2>Sales value</h2>
+-                </div>
+-                <div className="date-selector">
+-                    📅 May 1, 2023 ▼
+-                </div>
+-            </div>
+-
+-            <div className="chart-legend">
+-                <div className="legend-item">
+-                    <span className="legend-dot primary"></span>
+-                    Total setup fee for active subscribers
+-                </div>
+-                <div className="legend-item">
+-                    <span className="legend-dot secondary"></span>
+-                    Subscription sales
+-                </div>
+-            </div>
+-
+-            <div className="chart-container">
+-                <svg className="svg-chart" viewBox="0 0 600 280" preserveAspectRatio="xMidYMid meet">
+-                    {/* Grid lines */}
+-                    <line x1="50" y1="50" x2="540" y2="50" className="chart-grid-line" />
+-                    <line x1="50" y1="100" x2="540" y2="100" className="chart-grid-line" />
+-                    <line x1="50" y1="150" x2="540" y2="150" className="chart-grid-line" />
+-                    <line x1="50" y1="200" x2="540" y2="200" className="chart-grid-line" />
+-
+-                    {/* Y-axis labels */}
+-                    <text x="30" y="55" className="chart-axis-label" textAnchor="end">5</text>
+-                    <text x="30" y="105" className="chart-axis-label" textAnchor="end">4</text>
+-                    <text x="30" y="155" className="chart-axis-label" textAnchor="end">3</text>
+-                    <text x="30" y="205" className="chart-axis-label" textAnchor="end">2</text>
+-                    <text x="30" y="250" className="chart-axis-label" textAnchor="end">0</text>
+-
+-                    {/* X-axis labels */}
+-                    {months.map((month, index) => (
+-                        <text
+-                            key={month}
+-                            x={50 + (index * 80)}
+-                            y="270"
+-                            className="chart-axis-label"
+-                            textAnchor="middle"
+-                        >
+-                            {month.slice(0, 3)}
+-                        </text>
+-                    ))}
+-
+-                    {/* Area fills */}
+-                    <path d={createAreaPath(secondaryData)} className="chart-area chart-area-secondary" />
+-                    <path d={createAreaPath(primaryData)} className="chart-area chart-area-primary" />
+-
+-                    {/* Lines */}
+-                    <path d={createPath(secondaryData)} className="chart-line chart-line-secondary" />
+-                    <path d={createPath(primaryData)} className="chart-line chart-line-primary" />
+-
+-                    {/* Data points */}
+-                    {primaryData.map((point, index) => (
+-                        <circle
+-                            key={`primary-${index}`}
+-                            cx={point.x}
+-                            cy={point.y}
+-                            r="5"
+-                            className="chart-point chart-point-primary"
+-                        />
+-                    ))}
+-                    {secondaryData.map((point, index) => (
+-                        <circle
+-                            key={`secondary-${index}`}
+-                            cx={point.x}
+-                            cy={point.y}
+-                            r="5"
+-                            className="chart-point chart-point-secondary"
+-                        />
+-                    ))}
+-                </svg>
+-            </div>
+-        </div>
+-    );
+-};
+-
+-export default SalesChart;
+diff --git a/admin/src/pages/Dashboard/Dashboard.tsx b/admin/src/pages/Dashboard/Dashboard.tsx
+index b4f5659..9ac067c 100644
+--- a/admin/src/pages/Dashboard/Dashboard.tsx
++++ b/admin/src/pages/Dashboard/Dashboard.tsx
+@@ -1,16 +1,36 @@
+ import { useState, useEffect } from 'react';
+ import StatCard from '../../components/StatCard/StatCard';
+-import SalesChart from '../../components/Charts/SalesChart';
+-import OrdersChart from '../../components/Charts/OrdersChart';
++import { useNavigate } from 'react-router-dom';
+ import { getStats } from '../../services/admin/admin';
+ import { toast } from 'react-toastify';
+ 
++interface Stats {
++    users: number;
++    foods: number;
++    orders: number;
++    totalSales: number;
++    salesByDay: { date: string; amount: number }[];
++    topFoods: { name: string; quantity: number }[];
++    recentOrders: { id: string; customer: string; date: string; amount: number; status: string }[];
++}
++
++const statusClass: Record<string, string> = {
++    'Food Processing': 'processing',
++    'Out for Delivery': 'pending',
++    Delivered: 'delivered',
++    Cancelled: 'cancelled',
++};
++
+ const Dashboard = () => {
+-    const [stats, setStats] = useState({
++    const navigate = useNavigate();
++    const [stats, setStats] = useState<Stats>({
+         users: 0,
+         foods: 0,
+         orders: 0,
+-        totalSales: 0
++        totalSales: 0,
++        salesByDay: [],
++        topFoods: [],
++        recentOrders: [],
+     });
+     const [loading, setLoading] = useState(true);
+ 
+@@ -38,6 +58,8 @@ const Dashboard = () => {
+         return <div style={{ textAlign: 'center', padding: '40px' }}>Loading statistics...</div>;
+     }
+ 
++    const maxSale = Math.max(1, ...stats.salesByDay.map((d) => d.amount));
++
+     return (
+         <div>
+             <div className="dashboard-header">
+@@ -54,21 +76,17 @@ const Dashboard = () => {
+                     value={stats.users.toString()}
+                     label="Total Users"
+                     iconColor="primary"
+-                    activeCount={stats.users}
+-                    inactiveCount={0}
+                 />
+                 <StatCard
+                     icon="🍔"
+                     value={stats.foods.toString()}
+                     label="Total Food Items"
+                     iconColor="secondary"
+-                    activeCount={stats.foods}
+-                    inactiveCount={0}
+                 />
+                 <StatCard
+                     icon="📦"
+                     value={stats.orders.toString()}
+-                    label="Total Orders"
++                    label="Paid Orders"
+                     iconColor="info"
+                 />
+                 <StatCard
+@@ -83,15 +101,28 @@ const Dashboard = () => {
+             <div className="dashboard-content" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px', marginTop: '24px' }}>
+                 {/* Left Side: Charts & Orders */}
+                 <div className="dashboard-left" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+-                    <div className="charts-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+-                        <SalesChart />
+-                        <OrdersChart />
++                    <div className="chart-card">
++                        <div className="chart-card-header">
++                            <div className="chart-title-section">
++                                <h3>Last 7 days</h3>
++                                <h2>Sales</h2>
++                            </div>
++                        </div>
++                        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', height: '200px' }}>
++                            {stats.salesByDay.map((day) => (
++                                <div key={day.date} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: '6px', fontSize: '11px' }}>
++                                    <span>₹{day.amount}</span>
++                                    <div style={{ width: '100%', height: `${(day.amount / maxSale) * 140}px`, background: 'var(--primary)', borderRadius: '6px' }}></div>
++                                    <span>{day.date.slice(5)}</span>
++                                </div>
++                            ))}
++                        </div>
+                     </div>
+ 
+                     <div className="table-card">
+                         <div className="table-header">
+                             <h2 className="table-title">Recent Orders</h2>
+-                            <button className="btn btn-secondary btn-sm">View All</button>
++                            <button className="btn btn-secondary btn-sm" onClick={() => navigate('/orders')}>View All</button>
+                         </div>
+                         <div className="table-wrapper">
+                             <table>
+@@ -105,19 +136,17 @@ const Dashboard = () => {
+                                     </tr>
+                                 </thead>
+                                 <tbody>
+-                                    {[
+-                                        { id: '#89231', user: 'Adarsh Raj', date: '2 Mins ago', price: '₹450', status: 'processing' },
+-                                        { id: '#89230', user: 'John Doe', date: '15 Mins ago', price: '₹1,200', status: 'delivered' },
+-                                        { id: '#89229', user: 'Sarah Wilson', date: '1 Hour ago', price: '₹890', status: 'pending' },
+-                                        { id: '#89228', user: 'Mike Ross', date: '3 Hours ago', price: '₹550', status: 'cancelled' },
+-                                    ].map((order) => (
++                                    {stats.recentOrders.length === 0 && (
++                                        <tr><td colSpan={5}>No paid orders yet</td></tr>
++                                    )}
++                                    {stats.recentOrders.map((order) => (
+                                         <tr key={order.id}>
+-                                            <td style={{ fontWeight: '600', color: 'var(--primary)' }}>{order.id}</td>
+-                                            <td>{order.user}</td>
+-                                            <td style={{ fontSize: '12px', color: 'var(--gray-500)' }}>{order.date}</td>
+-                                            <td style={{ fontWeight: '600' }}>{order.price}</td>
++                                            <td style={{ fontWeight: '600', color: 'var(--primary)' }}>#{order.id.slice(-6)}</td>
++                                            <td>{order.customer}</td>
++                                            <td style={{ fontSize: '12px', color: 'var(--gray-500)' }}>{new Date(order.date).toLocaleDateString('en-IN')}</td>
++                                            <td style={{ fontWeight: '600' }}>₹{order.amount}</td>
+                                             <td>
+-                                                <span className={`status-badge ${order.status}`}>{order.status}</span>
++                                                <span className={`status-badge ${statusClass[order.status] || 'processing'}`}>{order.status}</span>
+                                             </td>
+                                         </tr>
+                                     ))}
+@@ -137,44 +166,15 @@ const Dashboard = () => {
+                             </div>
+                         </div>
+                         <div className="popular-list" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+-                            {[
+-                                { name: 'Veg Burger', orders: 154, trend: '+12%', color: 'var(--primary)' },
+-                                { name: 'Paneer Pizza', orders: 128, trend: '+8%', color: 'var(--secondary)' },
+-                                { name: 'Hakka Noodles', orders: 96, trend: '+15%', color: 'var(--success)' },
+-                                { name: 'Masala Dosa', orders: 84, trend: '-2%', color: 'var(--warning)' },
+-                            ].map((food) => (
+-                                <div key={food.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+-                                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: food.color }}></div>
+-                                        <span style={{ fontWeight: '600', fontSize: '14px' }}>{food.name}</span>
+-                                    </div>
+-                                    <div style={{ textAlign: 'right' }}>
+-                                        <div style={{ fontWeight: '700', fontSize: '14px' }}>{food.orders}</div>
+-                                        <div style={{ fontSize: '10px', color: food.trend.startsWith('+') ? 'var(--success)' : 'var(--danger)' }}>{food.trend}</div>
+-                                    </div>
++                            {stats.topFoods.length === 0 && <span>No sales yet</span>}
++                            {stats.topFoods.map((food) => (
++                                <div key={food.name} style={{ display: 'flex', justifyContent: 'space-between' }}>
++                                    <span style={{ fontWeight: '600', fontSize: '14px' }}>{food.name}</span>
++                                    <span style={{ fontWeight: '700', fontSize: '14px' }}>{food.quantity} sold</span>
+                                 </div>
+                             ))}
+                         </div>
+                     </div>
+-
+-                    <div className="chart-card">
+-                        <div className="chart-card-header">
+-                            <div className="chart-title-section">
+-                                <h3>App Health</h3>
+-                                <h2>System Status</h2>
+-                            </div>
+-                        </div>
+-                        <div className="status-grid" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
+-                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'var(--success-bg)', borderRadius: '12px' }}>
+-                                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--success)' }}>API Server</span>
+-                                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--success)' }}>Online</span>
+-                            </div>
+-                            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px', background: 'var(--info-bg)', borderRadius: '12px' }}>
+-                                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--info)' }}>Database</span>
+-                                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--info)' }}>Stable</span>
+-                            </div>
+-                        </div>
+-                    </div>
+                 </div>
+             </div>
+         </div>
+diff --git a/admin/src/pages/FoodList/FoodList.tsx b/admin/src/pages/FoodList/FoodList.tsx
+index 208c42e..1dccaf0 100644
+--- a/admin/src/pages/FoodList/FoodList.tsx
++++ b/admin/src/pages/FoodList/FoodList.tsx
+@@ -10,6 +10,7 @@ interface FoodItem {
+     price: number;
+     image: string;
+     category: string;
++    sellerName?: string;
+ }
+ 
+ const FoodList = () => {
+@@ -102,7 +103,7 @@ const FoodList = () => {
+                                             />
+                                         </td>
+                                         <td>
+-                                            <span style={{ fontWeight: 600 }}>{food.name}</span>
++                                            <span style={{ fontWeight: 600 }}>{food.name}{food.sellerName ? ` (${food.sellerName})` : ''}</span>
+                                         </td>
+                                         <td>
+                                             <span className="category-badge">{food.category}</span>
+diff --git a/admin/src/pages/Users/Users.tsx b/admin/src/pages/Users/Users.tsx
+index ffdc5bb..69dbca0 100644
+--- a/admin/src/pages/Users/Users.tsx
++++ b/admin/src/pages/Users/Users.tsx
+@@ -1,13 +1,15 @@
+ import { useState, useEffect } from 'react';
+ import { toast } from 'react-toastify';
+-import { listUsers } from '../../services/admin/admin';
++import { listUsers, setSellerApproval } from '../../services/admin/admin';
+ 
+ interface User {
+     _id: string;
+     name: string;
+     email: string;
+     isAdmin: boolean;
+-    isVerified: boolean;
++    isSeller?: boolean;
++    sellerApproved?: boolean;
++    restaurantName?: string;
+ }
+ 
+ const Users = () => {
+@@ -28,6 +30,17 @@ const Users = () => {
+         }
+     };
+ 
++    const changeApproval = async (id: string, approved: boolean) => {
++        try {
++            const response = await setSellerApproval(id, approved);
++            toast.success(response.message);
++            fetchUsers();
++        } catch (error) {
++            console.error('Error updating seller:', error);
++            toast.error('Could not update seller');
++        }
++    };
++
+     useEffect(() => {
+         fetchUsers();
+     }, []);
+@@ -55,7 +68,7 @@ const Users = () => {
+                                 <th>User</th>
+                                 <th>Email</th>
+                                 <th>Role</th>
+-                                <th>Status</th>
++                                <th>Seller</th>
+                             </tr>
+                         </thead>
+                         <tbody>
+@@ -95,13 +108,18 @@ const Users = () => {
+                                             <span
+                                                 className={`status-badge ${user.isAdmin ? 'processing' : 'pending'}`}
+                                             >
+-                                                {user.isAdmin ? '👑 Admin' : '👤 User'}
++                                                {user.isAdmin ? '👑 Admin' : user.isSeller ? '🏪 Seller' : '👤 User'}
+                                             </span>
+                                         </td>
+                                         <td>
+-                                            <span className={`status-badge ${user.isVerified ? 'delivered' : 'cancelled'}`}>
+-                                                {user.isVerified ? '✅ Verified' : '❌ Not Verified'}
+-                                            </span>
++                                            {user.isSeller ? (
++                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
++                                                    <span>{user.restaurantName}</span>
++                                                    <button className="btn btn-secondary btn-sm" onClick={() => changeApproval(user._id, !user.sellerApproved)}>
++                                                        {user.sellerApproved ? 'Block' : 'Approve'}
++                                                    </button>
++                                                </div>
++                                            ) : '-'}
+                                         </td>
+                                     </tr>
+                                 ))
+diff --git a/admin/src/services/admin/admin.ts b/admin/src/services/admin/admin.ts
+index 80b97b0..db736e8 100644
+--- a/admin/src/services/admin/admin.ts
++++ b/admin/src/services/admin/admin.ts
+@@ -41,3 +41,8 @@ export const getStats = async () => {
+     const response = await api.get("/api/stats");
+     return response.data;
+ };
++
++export const setSellerApproval = async (sellerId: string, approved: boolean) => {
++    const response = await api.post("/api/user/seller-approval", { sellerId, approved });
++    return response.data;
++};
+diff --git a/admin/vercel.json b/admin/vercel.json
+new file mode 100644
+index 0000000..6a92648
+--- /dev/null
++++ b/admin/vercel.json
+@@ -0,0 +1,5 @@
++{
++  "rewrites": [
++    { "source": "/(.*)", "destination": "/" }
++  ]
++}
+diff --git a/backend/controllers/foodController.js b/backend/controllers/foodController.js
+index 9054682..cf94a99 100644
+--- a/backend/controllers/foodController.js
++++ b/backend/controllers/foodController.js
+@@ -1,3 +1,4 @@
++import { hiddenSellerIds } from "../utils/sellers.js";
+ import foodModel from "../models/foodModel.js";
+ import fs from "fs";
+ import { successResponse, errorResponse } from "../utils/response.js";
+@@ -50,7 +51,7 @@ const addFood = async (req, res) => {
+ // all food items
+ const listFood = async (req, res) => {
+     try {
+-        const food = await foodModel.find({});
++        const food = await foodModel.find({ sellerId: { $nin: await hiddenSellerIds() } });
+         return successResponse(res, "Food items fetched", food);
+     } catch (error) {
+         console.log(error);
+diff --git a/backend/controllers/orderController.js b/backend/controllers/orderController.js
+index 4a8f006..dfa36d2 100644
+--- a/backend/controllers/orderController.js
++++ b/backend/controllers/orderController.js
+@@ -1,4 +1,5 @@
+ import mongoose from "mongoose";
++import { hiddenSellerIds } from "../utils/sellers.js";
+ import foodModel from "../models/foodModel.js";
+ import orderModel from "../models/orderModel.js";
+ import userModel from "../models/userModel.js";
+@@ -25,10 +26,11 @@ const placeOrder = async (req, res) => {
+         }
+ 
+         const foods = await foodModel.find({ _id: { $in: items.map((item) => item._id) } });
++        const hidden = await hiddenSellerIds();
+         const orderItems = [];
+         for (const item of items) {
+             const food = foods.find((f) => String(f._id) === String(item._id));
+-            if (!food) {
++            if (!food || hidden.includes(food.sellerId)) {
+                 return errorResponse(res, "A dish in your cart is no longer available", 400);
+             }
+             orderItems.push({
+@@ -36,6 +38,9 @@ const placeOrder = async (req, res) => {
+                 name: food.name,
+                 price: food.price,
+                 image: food.image,
++                sellerId: food.sellerId || null,
++                sellerName: food.sellerName,
++                status: "Food Processing",
+                 quantity: item.quantity
+             });
+         }
+@@ -133,7 +138,12 @@ const updateStatus = async (req, res) => {
+         if (!mongoose.isValidObjectId(orderId) || !ORDER_STATUSES.includes(status)) {
+             return errorResponse(res, "Invalid order or status", 400);
+         }
+-        await orderModel.findByIdAndUpdate(orderId, { status });
++        const order = await orderModel.findById(orderId);
++        if (!order) {
++            return errorResponse(res, "Order not found", 404);
++        }
++        const items = order.items.map((item) => ({ ...item, status }));
++        await orderModel.findByIdAndUpdate(orderId, { status, items });
+         return successResponse(res, "Status Updated");
+     } catch (error) {
+         console.log(error);
+diff --git a/backend/controllers/sellerController.js b/backend/controllers/sellerController.js
+new file mode 100644
+index 0000000..9303d79
+--- /dev/null
++++ b/backend/controllers/sellerController.js
+@@ -0,0 +1,133 @@
++import fs from "fs";
++import mongoose from "mongoose";
++import foodModel from "../models/foodModel.js";
++import orderModel from "../models/orderModel.js";
++import userModel from "../models/userModel.js";
++import { ORDER_STATUSES } from "../config/constants.js";
++import { overallStatus } from "../utils/orderStatus.js";
++import { successResponse, errorResponse } from "../utils/response.js";
++
++const handle = (fn) => async (req, res) => {
++    try {
++        await fn(req, res);
++    } catch (error) {
++        console.log(error);
++        return errorResponse(res, "Something went wrong");
++    }
++};
++
++const readDish = (body) => {
++    const { name, description, price, category } = body;
++    const text = [name, description, category].every((v) => typeof v === "string" && v.trim() && v.length <= 300);
++    if (!text || !(Number(price) > 0)) return null;
++    return { name: name.trim(), description: description.trim(), category: category.trim(), price: Number(price) };
++};
++
++const ownItems = (order, sellerId) => order.items.filter((item) => item.sellerId === sellerId);
++
++const paidOrders = (sellerId) => orderModel.find({ payment: true, "items.sellerId": sellerId });
++
++// works before approval, so the dashboard can show "waiting"
++const getProfile = handle(async (req, res) => {
++    const user = await userModel.findById(req.userId);
++    if (!user || !user.isSeller) return errorResponse(res, "Seller account required", 403);
++    return successResponse(res, "Seller", { restaurantName: user.restaurantName, approved: user.sellerApproved });
++});
++
++const listMyFoods = handle(async (req, res) => {
++    return successResponse(res, "Menu", await foodModel.find({ sellerId: req.userId }));
++});
++
++const addMyFood = handle(async (req, res) => {
++    const dish = readDish(req.body);
++    if (!req.file || !dish) {
++        if (req.file) fs.unlink(req.file.path, () => { });
++        return errorResponse(res, "Image, name, description, category and price are required", 400);
++    }
++    await foodModel.create({
++        ...dish,
++        image: req.file.filename,
++        sellerId: req.userId,
++        sellerName: req.seller.restaurantName
++    });
++    return successResponse(res, "Dish Added", null, 201);
++});
++
++const updateMyFood = handle(async (req, res) => {
++    const dish = readDish(req.body);
++    if (!dish || !mongoose.isValidObjectId(req.body.id)) return errorResponse(res, "Invalid dish details", 400);
++    const food = await foodModel.findOneAndUpdate({ _id: req.body.id, sellerId: req.userId }, dish);
++    if (!food) return errorResponse(res, "Dish not found", 404);
++    return successResponse(res, "Dish Updated");
++});
++
++const removeMyFood = handle(async (req, res) => {
++    if (!mongoose.isValidObjectId(req.body.id)) return errorResponse(res, "Invalid dish", 400);
++    const food = await foodModel.findOneAndDelete({ _id: req.body.id, sellerId: req.userId });
++    if (!food) return errorResponse(res, "Dish not found", 404);
++    if (food.image) fs.unlink(`uploads/${food.image}`, () => { });
++    return successResponse(res, "Dish Removed");
++});
++
++// a seller sees only their own dishes, and only what is needed to deliver them
++const listMyOrders = handle(async (req, res) => {
++    const orders = await paidOrders(req.userId);
++    const data = orders
++        .sort((a, b) => new Date(b.date) - new Date(a.date))
++        .map((order) => {
++            const items = ownItems(order, req.userId);
++            const { firstName, lastName, street, city, state, zipcode, phone } = order.address || {};
++            return {
++                id: String(order._id),
++                date: order.date,
++                items,
++                amount: items.reduce((sum, i) => sum + i.price * i.quantity, 0),
++                status: items[0]?.status || order.status,
++                address: { firstName, lastName, street, city, state, zipcode, phone }
++            };
++        });
++    return successResponse(res, "Orders", data);
++});
++
++const updateMyOrder = handle(async (req, res) => {
++    const { orderId, status } = req.body;
++    if (!mongoose.isValidObjectId(orderId) || !ORDER_STATUSES.includes(status)) {
++        return errorResponse(res, "Invalid order or status", 400);
++    }
++    const filter = { _id: orderId, payment: true, "items.sellerId": req.userId };
++    const result = await orderModel.updateOne(filter,
++        { $set: { "items.$[mine].status": status } },
++        { arrayFilters: [{ "mine.sellerId": req.userId }] });
++    if (!result.matchedCount) return errorResponse(res, "Order not found", 404);
++
++    const order = await orderModel.findById(orderId);
++    await orderModel.findByIdAndUpdate(orderId, { status: overallStatus(order.items, order.status) });
++    return successResponse(res, "Status Updated");
++});
++
++const getMyStats = handle(async (req, res) => {
++    const orders = await paidOrders(req.userId);
++    const day = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
++    const sold = {};
++    let totalSales = 0, todaySales = 0, activeOrders = 0;
++
++    for (const order of orders) {
++        const items = ownItems(order, req.userId).filter((i) => (i.status || order.status) !== "Cancelled");
++        const amount = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
++        totalSales += amount;
++        if (day(order.date) === day(Date.now())) todaySales += amount;
++        if (items.some((i) => (i.status || order.status) !== "Delivered")) activeOrders += 1;
++        for (const item of items) sold[item.name] = (sold[item.name] || 0) + item.quantity;
++    }
++
++    return successResponse(res, "Stats", {
++        totalSales,
++        todaySales,
++        activeOrders,
++        menuItems: await foodModel.countDocuments({ sellerId: req.userId }),
++        topFoods: Object.entries(sold).sort((a, b) => b[1] - a[1]).slice(0, 5)
++            .map(([name, quantity]) => ({ name, quantity }))
++    });
++});
++
++export { getProfile, listMyFoods, addMyFood, updateMyFood, removeMyFood, listMyOrders, updateMyOrder, getMyStats };
+diff --git a/backend/controllers/statsController.js b/backend/controllers/statsController.js
+index c8a2591..6ce3fed 100644
+--- a/backend/controllers/statsController.js
++++ b/backend/controllers/statsController.js
+@@ -2,30 +2,53 @@ import userModel from "../models/userModel.js";
+ import foodModel from "../models/foodModel.js";
+ import orderModel from "../models/orderModel.js";
+ 
++// calendar day in India, e.g. 2026-12-22
++const dayKey = (date) => new Date(date).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
++
+ const getDashboardStats = async (req, res) => {
+     try {
+         const users = await userModel.countDocuments({});
+         const foods = await foodModel.countDocuments({});
+-        const orders = await orderModel.countDocuments({});
++        // only paid orders count as orders and sales
++        const paid = await orderModel.find({ payment: true });
++        const totalSales = paid.reduce((sum, order) => sum + order.amount, 0);
++
++        const salesByDay = [];
++        for (let i = 6; i >= 0; i--) {
++            const date = dayKey(Date.now() - i * 24 * 60 * 60 * 1000);
++            const amount = paid.filter((o) => dayKey(o.date) === date).reduce((sum, o) => sum + o.amount, 0);
++            salesByDay.push({ date, amount });
++        }
+ 
+-        // Calculate total sales
+-        const allOrders = await orderModel.find({});
+-        const totalSales = allOrders.reduce((acc, order) => {
+-            return order.payment ? acc + order.amount : acc;
+-        }, 0);
++        const sold = {};
++        for (const order of paid) {
++            for (const item of order.items) {
++                sold[item.name] = (sold[item.name] || 0) + item.quantity;
++            }
++        }
++        const topFoods = Object.entries(sold)
++            .sort((a, b) => b[1] - a[1])
++            .slice(0, 4)
++            .map(([name, quantity]) => ({ name, quantity }));
++
++        const recentOrders = [...paid]
++            .sort((a, b) => new Date(b.date) - new Date(a.date))
++            .slice(0, 5)
++            .map((o) => ({
++                id: String(o._id),
++                customer: [o.address?.firstName, o.address?.lastName].filter(Boolean).join(" "),
++                date: o.date,
++                amount: o.amount,
++                status: o.status
++            }));
+ 
+         res.json({
+             success: true,
+-            data: {
+-                users,
+-                foods,
+-                orders,
+-                totalSales
+-            }
++            data: { users, foods, orders: paid.length, totalSales, salesByDay, topFoods, recentOrders }
+         });
+     } catch (error) {
+         console.log(error);
+-        res.json({ success: false, message: "Error fetching stats" });
++        res.status(500).json({ success: false, message: "Error fetching stats" });
+     }
+ }
+ 
+diff --git a/backend/controllers/userController.js b/backend/controllers/userController.js
+index 894237b..6e4423e 100644
+--- a/backend/controllers/userController.js
++++ b/backend/controllers/userController.js
+@@ -1,3 +1,4 @@
++import mongoose from "mongoose";
+ import userModel from "../models/userModel.js";
+ import jwt from "jsonwebtoken";
+ import bcrypt from "bcrypt";
+@@ -35,7 +36,8 @@ const loginUser = async (req, res) => {
+                 name: user.name,
+                 email: user.email,
+                 id: user._id,
+-                isAdmin: Boolean(user.isAdmin)
++                isAdmin: Boolean(user.isAdmin),
++                isSeller: Boolean(user.isSeller)
+             }
+         };
+         return successResponse(res, "Login Successful", responseData);
+@@ -72,7 +74,15 @@ const registerUser = async (req, res) => {
+         const salt = await bcrypt.genSalt(10);
+         const hashedPassword = await bcrypt.hash(password, salt);
+ 
++        const isSeller = req.body.role === "seller";
++        const restaurantName = typeof req.body.restaurantName === "string" ? req.body.restaurantName.trim() : "";
++        if (isSeller && (restaurantName.length < 2 || restaurantName.length > 60)) {
++            return errorResponse(res, "Please enter your restaurant name", 400);
++        }
++
+         const newUser = new userModel({
++            isSeller,
++            restaurantName: isSeller ? restaurantName : undefined,
+             name: name,
+             email: email,
+             password: hashedPassword
+@@ -80,7 +90,7 @@ const registerUser = async (req, res) => {
+ 
+         const user = await newUser.save();
+         const token = createToken(user._id);
+-        return successResponse(res, "Registration Successful", { token, user: { name: user.name, email: user.email, id: user._id } }, 201);
++        return successResponse(res, "Registration Successful", { token, user: { name: user.name, email: user.email, id: user._id, isSeller } }, 201);
+ 
+     } catch (error) {
+         console.log(error);
+@@ -98,4 +108,20 @@ const listUsers = async (req, res) => {
+     }
+ }
+ 
+-export { loginUser, registerUser, listUsers };
++// admin approves or blocks a seller
++const setSellerApproval = async (req, res) => {
++    try {
++        const { sellerId, approved } = req.body;
++        if (!mongoose.isValidObjectId(sellerId) || typeof approved !== "boolean") {
++            return errorResponse(res, "Invalid request", 400);
++        }
++        const seller = await userModel.findOneAndUpdate({ _id: sellerId, isSeller: true }, { sellerApproved: approved });
++        if (!seller) return errorResponse(res, "Seller not found", 404);
++        return successResponse(res, approved ? "Seller Approved" : "Seller Blocked");
++    } catch (error) {
++        console.log(error);
++        return errorResponse(res, "Error updating seller");
++    }
++}
++
++export { loginUser, registerUser, listUsers, setSellerApproval };
+diff --git a/backend/makeAdmin.js b/backend/makeAdmin.js
+new file mode 100644
+index 0000000..312d71d
+--- /dev/null
++++ b/backend/makeAdmin.js
+@@ -0,0 +1,15 @@
++// Usage: npm run make-admin -- you@example.com   (register that email on the website first)
++import "dotenv/config";
++import mongoose from "mongoose";
++import userModel from "./models/userModel.js";
++
++const email = process.argv[2];
++if (!email) {
++    console.log("Usage: npm run make-admin -- you@example.com");
++    process.exit(1);
++}
++
++await mongoose.connect(process.env.MONGODB_URI);
++const user = await userModel.findOneAndUpdate({ email }, { isAdmin: true });
++console.log(user ? `${email} is now an admin` : `No user found with ${email}`);
++await mongoose.disconnect();
+diff --git a/backend/middleware/sellerAuth.js b/backend/middleware/sellerAuth.js
+new file mode 100644
+index 0000000..da67c1c
+--- /dev/null
++++ b/backend/middleware/sellerAuth.js
+@@ -0,0 +1,18 @@
++import userModel from "../models/userModel.js";
++import { errorResponse } from "../utils/response.js";
++
++// use after authMiddleware
++const sellerAuth = async (req, res, next) => {
++    try {
++        const user = await userModel.findById(req.userId);
++        if (!user || !user.isSeller) return errorResponse(res, "Seller account required", 403);
++        if (!user.sellerApproved) return errorResponse(res, "Your seller account is waiting for admin approval", 403);
++        req.seller = user;
++        next();
++    } catch (error) {
++        console.log(error);
++        return errorResponse(res, "Internal Server Error", 500);
++    }
++};
++
++export default sellerAuth;
+diff --git a/backend/middleware/uploadImage.js b/backend/middleware/uploadImage.js
+new file mode 100644
+index 0000000..a47c88f
+--- /dev/null
++++ b/backend/middleware/uploadImage.js
+@@ -0,0 +1,23 @@
++import multer from "multer";
++import crypto from "crypto";
++
++// images only, max 2 MB, random file names
++const IMAGE_TYPES = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
++
++const storage = multer.diskStorage({
++  destination: "uploads",
++  filename: (req, file, cb) => cb(null, `${Date.now()}-${crypto.randomUUID()}${IMAGE_TYPES[file.mimetype]}`)
++});
++
++const upload = multer({
++  storage,
++  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
++  fileFilter: (req, file, cb) =>
++    IMAGE_TYPES[file.mimetype] ? cb(null, true) : cb(new Error("Only JPG, PNG or WEBP images are allowed"))
++});
++
++const uploadImage = (req, res, next) =>
++  upload.single("image")(req, res, (error) =>
++    error ? res.status(400).json({ success: false, message: error.message }) : next());
++
++export default uploadImage;
+diff --git a/backend/models/foodModel.js b/backend/models/foodModel.js
+index dbcef49..f52a821 100644
+--- a/backend/models/foodModel.js
++++ b/backend/models/foodModel.js
+@@ -5,7 +5,10 @@ const foodSchema = new mongoose.Schema({
+     description: { type: String,  },
+     price: { type: Number, required: true },
+     image: { type: String, required: true}, // optional
+-    category: { type: String, required: true }
++    category: { type: String, required: true },
++    // empty for dishes added by the admin
++    sellerId: { type: String, default: null },
++    sellerName: { type: String }
+ });
+ 
+ const foodModel =
+diff --git a/backend/models/userModel.js b/backend/models/userModel.js
+index 29eed1a..d626df6 100644
+--- a/backend/models/userModel.js
++++ b/backend/models/userModel.js
+@@ -6,6 +6,9 @@ const userSchema = new mongoose.Schema({
+     password: { type: String, required: true },
+     cartData: { type: Object, default: {} },
+     isAdmin: { type: Boolean, default: false },
++    isSeller: { type: Boolean, default: false },
++    sellerApproved: { type: Boolean, default: false },
++    restaurantName: { type: String },
+     isVerified: { type: Boolean, default: false },
+     addresses: [{
+         firstName: String, lastName: String, email: String, street: String, city: String,
+diff --git a/backend/package.json b/backend/package.json
+index ae13a91..313d942 100644
+--- a/backend/package.json
++++ b/backend/package.json
+@@ -5,7 +5,8 @@
+   "type": "module",
+   "scripts": {
+     "server": "nodemon server.js",
+-    "start": "node server.js"
++    "start": "node server.js",
++    "make-admin": "node makeAdmin.js"
+   },
+   "engines": {
+     "node": ">=18.0.0"
+diff --git a/backend/routes/foodRoutes.js b/backend/routes/foodRoutes.js
+index 0e5526b..8b7bc82 100644
+--- a/backend/routes/foodRoutes.js
++++ b/backend/routes/foodRoutes.js
+@@ -1,32 +1,11 @@
+ import express from "express";
+ import { addFood, listFood, removeFood } from "../controllers/foodController.js";
+-import multer from "multer";
+-import crypto from "crypto";
++import uploadImage from "../middleware/uploadImage.js";
+ import authMiddleware from "../middleware/auth.js";
+ import adminAuth from "../middleware/adminAuth.js";
+ 
+ const foodRouter = express.Router();
+ 
+-// Image Storage Engine: images only, max 2 MB, random file names
+-const IMAGE_TYPES = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
+-
+-const storage = multer.diskStorage({
+-  destination: "uploads",
+-  filename: (req, file, cb) => cb(null, `${Date.now()}-${crypto.randomUUID()}${IMAGE_TYPES[file.mimetype]}`)
+-});
+-
+-const upload = multer({
+-  storage,
+-  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+-  fileFilter: (req, file, cb) =>
+-    IMAGE_TYPES[file.mimetype] ? cb(null, true) : cb(new Error("Only JPG, PNG or WEBP images are allowed"))
+-});
+-
+-const uploadImage = (req, res, next) =>
+-  upload.single("image")(req, res, (error) =>
+-    error ? res.status(400).json({ success: false, message: error.message }) : next());
+-
+-
+ // Public route
+ foodRouter.get("/list", listFood);
+ 
+diff --git a/backend/routes/sellerRoute.js b/backend/routes/sellerRoute.js
+new file mode 100644
+index 0000000..1db8dee
+--- /dev/null
++++ b/backend/routes/sellerRoute.js
+@@ -0,0 +1,20 @@
++import express from "express";
++import authMiddleware from "../middleware/auth.js";
++import sellerAuth from "../middleware/sellerAuth.js";
++import uploadImage from "../middleware/uploadImage.js";
++import { getProfile, listMyFoods, addMyFood, updateMyFood, removeMyFood, listMyOrders, updateMyOrder, getMyStats } from "../controllers/sellerController.js";
++
++const sellerRouter = express.Router();
++
++sellerRouter.get("/me", authMiddleware, getProfile);
++
++const seller = [authMiddleware, sellerAuth];
++sellerRouter.get("/foods", seller, listMyFoods);
++sellerRouter.post("/foods/add", seller, uploadImage, addMyFood);
++sellerRouter.post("/foods/update", seller, updateMyFood);
++sellerRouter.post("/foods/remove", seller, removeMyFood);
++sellerRouter.get("/orders", seller, listMyOrders);
++sellerRouter.post("/orders/status", seller, updateMyOrder);
++sellerRouter.get("/stats", seller, getMyStats);
++
++export default sellerRouter;
+diff --git a/backend/routes/userRoute.js b/backend/routes/userRoute.js
+index f966b3e..b922911 100644
+--- a/backend/routes/userRoute.js
++++ b/backend/routes/userRoute.js
+@@ -1,5 +1,5 @@
+ import express from "express";
+-import { loginUser, registerUser, listUsers } from "../controllers/userController.js";
++import { loginUser, registerUser, listUsers, setSellerApproval } from "../controllers/userController.js";
+ import { listAddresses, addAddress, removeAddress } from "../controllers/addressController.js";
+ import authMiddleware from "../middleware/auth.js";
+ import adminAuth from "../middleware/adminAuth.js";
+@@ -13,4 +13,6 @@ userRouter.post("/register", registerUser);
+ userRouter.post("/login", loginUser);
+ userRouter.get("/list", authMiddleware, adminAuth, listUsers);
+ 
++userRouter.post("/seller-approval", authMiddleware, adminAuth, setSellerApproval);
++
+ export default userRouter;
+diff --git a/backend/server.js b/backend/server.js
+index b5b5710..6a8d0a0 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -22,6 +22,7 @@ import foodRouter from "./routes/foodRoutes.js";
+ import userRouter from "./routes/userRoute.js";
+ import cartRouter from "./routes/cartRoute.js";
+ import orderRouter from "./routes/orderRoute.js";
++import sellerRouter from "./routes/sellerRoute.js";
+ 
+ // Controllers & Middleware
+ import { getDashboardStats } from "./controllers/statsController.js";
+@@ -83,6 +84,7 @@ app.use("/api/food", foodRouter);
+ app.use("/api/user", userRouter);
+ app.use("/api/cart", cartRouter);
+ app.use("/api/order", orderRouter);
++app.use("/api/seller", sellerRouter);
+ 
+ // Admin stats (protected)
+ app.get("/api/stats", authMiddleware, adminAuth, getDashboardStats);
+diff --git a/backend/utils/orderStatus.js b/backend/utils/orderStatus.js
+new file mode 100644
+index 0000000..01d912b
+--- /dev/null
++++ b/backend/utils/orderStatus.js
+@@ -0,0 +1,8 @@
++// overall order status from the status of each dish
++export const overallStatus = (items, fallback) => {
++    const statuses = items.map((item) => item.status || fallback).filter((s) => s !== "Cancelled");
++    if (statuses.length === 0) return "Cancelled";
++    if (statuses.every((s) => s === "Delivered")) return "Delivered";
++    if (statuses.some((s) => s === "Out for Delivery" || s === "Delivered")) return "Out for Delivery";
++    return "Food Processing";
++};
+diff --git a/backend/utils/sellers.js b/backend/utils/sellers.js
+new file mode 100644
+index 0000000..ba542c2
+--- /dev/null
++++ b/backend/utils/sellers.js
+@@ -0,0 +1,7 @@
++import userModel from "../models/userModel.js";
++
++// sellers who are not approved (or were blocked): their dishes are hidden
++export const hiddenSellerIds = async () => {
++    const sellers = await userModel.find({ isSeller: true, sellerApproved: { $ne: true } });
++    return sellers.map((seller) => String(seller._id));
++};
+diff --git a/frontend/src/components/FoodDisplay/FoodDisplay.tsx b/frontend/src/components/FoodDisplay/FoodDisplay.tsx
+index 07a00d5..15408ea 100644
+--- a/frontend/src/components/FoodDisplay/FoodDisplay.tsx
++++ b/frontend/src/components/FoodDisplay/FoodDisplay.tsx
+@@ -56,10 +56,6 @@ const FoodDisplay: React.FC<FoodDisplayProps> = ({ category }) => {
+               description={item.description}
+               price={item.price}
+               image={item.image}
+-              rating={4.2 + (Math.random() * 0.7)}
+-              ratingCount={150 + Math.floor(Math.random() * 300)}
+-              isVeg={!['Chicken', 'Meat', 'Noodles'].some(s => item.category.includes(s))}
+-              prepTime={`${20 + Math.floor(Math.random() * 10)}-${30 + Math.floor(Math.random() * 10)} min`}
+             />
+           </div>
+         ))}
+diff --git a/frontend/src/components/FoodItem/FoodItem.tsx b/frontend/src/components/FoodItem/FoodItem.tsx
+index bf49e39..94d80fa 100644
+--- a/frontend/src/components/FoodItem/FoodItem.tsx
++++ b/frontend/src/components/FoodItem/FoodItem.tsx
+@@ -1,7 +1,7 @@
+ 
+ import React from 'react';
+ import { Link } from 'react-router-dom';
+-import { Star, Plus, Minus, Clock } from 'lucide-react';
++import { Plus, Minus } from 'lucide-react';
+ import { useStore } from '../../context/StoreContext';
+ 
+ interface FoodItemProps {
+@@ -11,12 +11,8 @@ interface FoodItemProps {
+   price: number;
+   originalPrice?: number;
+   image: string;
+-  rating?: number;
+-  ratingCount?: number;
+-  isVeg?: boolean;
+   restaurantId?: string;
+   restaurantName?: string;
+-  prepTime?: string;
+   isBestseller?: boolean;
+ }
+ 
+@@ -27,12 +23,8 @@ const FoodItem: React.FC<FoodItemProps> = ({
+   price,
+   originalPrice,
+   image,
+-  rating = 4.5,
+-  ratingCount = 100,
+-  isVeg = true,
+   restaurantId = "1",
+   restaurantName = "Kitchen",
+-  prepTime = '25-30 min',
+   isBestseller = false,
+ }) => {
+   const { cartItems, addToCart, removeFromCart, url } = useStore();
+@@ -162,29 +154,10 @@ const FoodItem: React.FC<FoodItemProps> = ({
+ 
+           <div className="flex items-center gap-2 relative z-0 min-w-0">
+ 
+-            {/* Veg / Non-Veg Indicator */}
+-            <div
+-              className={`w-4 h-4 shrink-0 rounded-sm border-2 flex items-center justify-center ${
+-                isVeg ? 'border-green-600' : 'border-red-600'
+-              }`}
+-            >
+-              <div
+-                className={`w-2 h-2 rounded-full ${
+-                  isVeg ? 'bg-green-600' : 'bg-red-600'
+-                }`}
+-              ></div>
+-            </div>
+-
+             <h3 className="font-bold text-lg text-neutral-900 dark:text-white line-clamp-1 group-hover:text-orange-600 transition-colors">
+               {name}
+             </h3>
+           </div>
+-
+-          {/* Rating */}
+-          <div className="flex shrink-0 items-center gap-1 px-2 py-1 rounded-lg bg-green-600 text-white text-xs font-bold shadow-md shadow-green-600/20">
+-            <Star className="w-3 h-3 fill-current" />
+-            {rating.toFixed(1)}
+-          </div>
+         </div>
+ 
+         {/* Description */}
+@@ -207,12 +180,6 @@ const FoodItem: React.FC<FoodItemProps> = ({
+             )}
+           </div>
+ 
+-          {/* Preparation Time */}
+-          <div className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-neutral-500 bg-neutral-50 dark:bg-neutral-800 px-2.5 py-1 rounded-full border border-neutral-100 dark:border-neutral-700">
+-            <Clock className="w-3.5 h-3.5 text-orange-500" />
+-            {prepTime}
+-          </div>
+-
+         </div>
+       </div>
+     </Link>
+diff --git a/frontend/src/components/FoodSection/FoodSection.tsx b/frontend/src/components/FoodSection/FoodSection.tsx
+index bb5b49a..b29048b 100644
+--- a/frontend/src/components/FoodSection/FoodSection.tsx
++++ b/frontend/src/components/FoodSection/FoodSection.tsx
+@@ -29,16 +29,6 @@ const FoodSection: React.FC<FoodSectionProps> = ({ title, items }) => {
+         }
+     };
+ 
+-    // Helper to generate consistent numbers from a string (ID)
+-    const getConsistentNumber = (str: string, min: number, max: number) => {
+-        let hash = 0;
+-        for (let i = 0; i < str.length; i++) {
+-            hash = str.charCodeAt(i) + ((hash << 5) - hash);
+-        }
+-        const range = max - min;
+-        return min + (Math.abs(hash) % range);
+-    };
+-
+     return (
+         <div className="py-8 relative" id={`food-section-${title.replace(/\s+/g, '-').toLowerCase()}`}>
+             <div className="flex items-center justify-between mb-6">
+@@ -64,12 +54,6 @@ const FoodSection: React.FC<FoodSectionProps> = ({ title, items }) => {
+                 className="horizontal-scroll hide-scrollbar"
+             >
+                 {items.map((item, index) => {
+-                    const seed = item._id || item.name;
+-                    const rating = 4 + (getConsistentNumber(seed, 0, 10) / 10);
+-                    const ratingCount = getConsistentNumber(seed + "count", 50, 250);
+-                    const minTime = getConsistentNumber(seed + "time", 15, 30);
+-                    const maxTime = minTime + 10;
+-
+                     return (
+                         <div key={index} className="w-[280px] md:w-[320px]">
+                             <FoodItem
+@@ -78,10 +62,6 @@ const FoodSection: React.FC<FoodSectionProps> = ({ title, items }) => {
+                                 description={item.description}
+                                 price={item.price}
+                                 image={item.image}
+-                                rating={rating}
+-                                ratingCount={ratingCount}
+-                                isVeg={!['Chicken', 'Non-Veg', 'Beef', 'Pork', 'Fish'].some(s => item.category.includes(s))}
+-                                prepTime={`${minTime}-${maxTime} min`}
+                                 restaurantName="Tasty Bites"
+                             />
+                         </div>
+diff --git a/frontend/src/components/PlaceholderPage/PlaceholderPage.tsx b/frontend/src/components/PlaceholderPage/PlaceholderPage.tsx
+deleted file mode 100644
+index fc80c9b..0000000
+--- a/frontend/src/components/PlaceholderPage/PlaceholderPage.tsx
++++ /dev/null
+@@ -1,25 +0,0 @@
+-import React from 'react';
+-import { Construction } from 'lucide-react';
+-import { Link } from 'react-router-dom';
+-
+-const PlaceholderPage = ({ title }: { title: string }) => {
+-    return (
+-        <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-8 bg-white dark:bg-neutral-800 rounded-3xl border border-dashed border-neutral-200 dark:border-neutral-700">
+-            <div className="w-20 h-20 bg-orange-100 dark:bg-orange-900/20 rounded-full flex items-center justify-center text-orange-600 dark:text-orange-400 mb-6 animate-pulse">
+-                <Construction className="w-10 h-10" />
+-            </div>
+-            <h1 className="text-2xl font-bold text-neutral-900 dark:text-white mb-2">{title}</h1>
+-            <p className="text-neutral-500 dark:text-neutral-400 max-w-md mx-auto mb-8">
+-                We're working hard to bring you this feature. Stay tuned for updates!
+-            </p>
+-            <Link
+-                to="/"
+-                className="px-8 py-3 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 rounded-xl font-bold hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+-            >
+-                Go Home
+-            </Link>
+-        </div>
+-    );
+-};
+-
+-export default PlaceholderPage;
+diff --git a/frontend/src/components/context/AuthContext/AuthContext.tsx b/frontend/src/components/context/AuthContext/AuthContext.tsx
+index bfc6520..420e331 100644
+--- a/frontend/src/components/context/AuthContext/AuthContext.tsx
++++ b/frontend/src/components/context/AuthContext/AuthContext.tsx
+@@ -44,13 +44,14 @@ export const AuthProvider = ({ children }) => {
+         const { token: newToken, user: loggedInUser, isAdmin } = response.data.data;
+         const userData = {
+           ...loggedInUser,
+-          role: isAdmin ? "admin" : "user",
++          role: isAdmin ? "admin" : loggedInUser.isSeller ? "seller" : "user",
+           avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(loggedInUser.name)}&background=f97316&color=fff`
+         };
+ 
+         await startSession(newToken);
+         localStorage.setItem("authUser", JSON.stringify(userData));
+         setUser(userData);
++        return userData;
+       } else {
+         throw new Error(response.data.message);
+       }
+@@ -63,23 +64,27 @@ export const AuthProvider = ({ children }) => {
+   };
+ 
+   // Signup
+-  const signup = async (name, email, password) => {
++  const signup = async (name, email, password, restaurantName = "") => {
+     setIsLoading(true);
+ 
+     try {
+-      const response = await axios.post(`${API_URL}/api/user/register`, { name, email, password });
++      const response = await axios.post(`${API_URL}/api/user/register`, {
++        name, email, password,
++        ...(restaurantName ? { role: "seller", restaurantName } : {})
++      });
+ 
+       if (response.data.success) {
+         const { token: newToken, user: newUser } = response.data.data;
+         const userData = {
+           ...newUser,
+-          role: "user",
++          role: newUser.isSeller ? "seller" : "user",
+           avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(newUser.name)}&background=f97316&color=fff`
+         };
+ 
+         await startSession(newToken);
+         localStorage.setItem("authUser", JSON.stringify(userData));
+         setUser(userData);
++        return userData;
+       } else {
+         throw new Error(response.data.message);
+       }
+diff --git a/frontend/src/components/layout/Navbar/Navbar.tsx b/frontend/src/components/layout/Navbar/Navbar.tsx
+index fce4f31..d72264e 100644
+--- a/frontend/src/components/layout/Navbar/Navbar.tsx
++++ b/frontend/src/components/layout/Navbar/Navbar.tsx
+@@ -101,11 +101,9 @@ const Navbar: React.FC = () => {
+   };
+ 
+   const menuItems = [
++    ...(user?.role === 'seller' ? [{ icon: Store, label: 'Seller Dashboard', path: '/seller' }] : []),
+     { icon: User, label: 'Profile', path: '/user/profile' },
+     { icon: Package, label: 'Orders', path: '/user/orders' },
+-    { icon: Heart, label: 'Favorites', path: '/user/favorites' },
+-    { icon: Wallet, label: 'Wallet', path: '/user/wallet' },
+-    { icon: Bell, label: 'Notifications', path: '/user/notifications' },
+     { icon: HelpCircle, label: 'Help', path: '/user/help' },
+     { icon: Settings, label: 'Settings', path: '/user/settings' },
+   ];
+diff --git a/frontend/src/pages/Cart/Cart.tsx b/frontend/src/pages/Cart/Cart.tsx
+index 61b6e2e..c8c0bbf 100644
+--- a/frontend/src/pages/Cart/Cart.tsx
++++ b/frontend/src/pages/Cart/Cart.tsx
+@@ -89,9 +89,6 @@ const Cart = () => {
+                         <div className="flex items-start justify-between mb-2">
+                           <div>
+                             <div className="flex items-center gap-2 mb-1">
+-                              <div className={`w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center ${item.isVeg ? 'border-green-600' : 'border-red-600'}`}>
+-                                <div className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-green-600' : 'bg-red-600'}`}></div>
+-                              </div>
+                               <h4 className="font-black text-lg text-neutral-900 dark:text-white truncate">{item.name}</h4>
+                             </div>
+                             <p className="text-sm text-neutral-500 dark:text-neutral-400 font-medium line-clamp-1">{item.description}</p>
+diff --git a/frontend/src/pages/FoodDetail/FoodDetailPage.tsx b/frontend/src/pages/FoodDetail/FoodDetailPage.tsx
+index 7e8a046..6134163 100644
+--- a/frontend/src/pages/FoodDetail/FoodDetailPage.tsx
++++ b/frontend/src/pages/FoodDetail/FoodDetailPage.tsx
+@@ -6,12 +6,8 @@ import Footer from "../../components/layout/Footer/Footer";
+ import { useStore } from "../../context/StoreContext";
+ import {
+     ChevronLeft,
+-    Star,
+-    Clock,
+     Plus,
+     Minus,
+-    Share2,
+-    Heart,
+     ShieldCheck,
+     Leaf
+ } from "lucide-react";
+@@ -79,52 +75,14 @@ const FoodDetailPage = () => {
+                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                             />
+                         </div>
+-
+-                        {/* Action Buttons on Image */}
+-                        <div className="absolute top-6 right-6 flex flex-col gap-3">
+-                            <button className="w-12 h-12 rounded-full bg-white/90 dark:bg-neutral-800/90 backdrop-blur-md flex items-center justify-center text-neutral-600 dark:text-white shadow-lg hover:text-red-500 transition-colors">
+-                                <Heart size={22} />
+-                            </button>
+-                            <button className="w-12 h-12 rounded-full bg-white/90 dark:bg-neutral-800/90 backdrop-blur-md flex items-center justify-center text-neutral-600 dark:text-white shadow-lg hover:text-red-500 transition-colors">
+-                                <Share2 size={22} />
+-                            </button>
+-                        </div>
+                     </div>
+ 
+                     {/* Right: Info Section */}
+                     <div className="w-full lg:w-1/2 flex flex-col justify-center">
+-                        <div className="flex items-center gap-2 mb-4">
+-                            <div className={`w-5 h-5 rounded-sm border-2 flex items-center justify-center ${food.isVeg ? 'border-green-600' : 'border-red-600'}`}>
+-                                <div className={`w-2.5 h-2.5 rounded-full ${food.isVeg ? 'bg-green-600' : 'bg-red-600'}`}></div>
+-                            </div>
+-                            <span className={`text-sm font-bold ${food.isVeg ? 'text-green-600' : 'text-red-600'}`}>
+-                                {food.isVeg ? 'VEGETARIAN' : 'NON-VEGETARIAN'}
+-                            </span>
+-                            {food.isBestseller && (
+-                                <span className="ml-4 px-3 py-1 bg-yellow-100 text-yellow-700 text-[10px] font-black rounded-full tracking-wider uppercase">
+-                                    Bestseller
+-                                </span>
+-                            )}
+-                        </div>
+-
+                         <h1 className="text-4xl md:text-5xl font-black text-neutral-900 dark:text-white mb-4 leading-tight">
+                             {food.name}
+                         </h1>
+-
+-                        <div className="flex items-center gap-6 mb-8">
+-                            <div className="flex items-center gap-1.5 px-3 py-1 bg-green-600 text-white rounded-lg font-black text-sm">
+-                                <Star size={16} className="fill-current" />
+-                                {food.rating}
+-                            </div>
+-                            <span className="text-neutral-400 dark:text-neutral-500 font-medium">
+-                                {food.ratingCount}+ Reviews
+-                            </span>
+-                            <div className="flex items-center gap-2 text-neutral-500 dark:text-neutral-400 font-bold">
+-                                <Clock size={16} />
+-                                {food.prepTime}
+-                            </div>
+-                        </div>
+-
++                            {food.sellerName && <p className="text-neutral-500 font-bold mb-4">by {food.sellerName}</p>}
+                         <p className="text-xl text-neutral-600 dark:text-neutral-300 leading-relaxed mb-10 font-medium">
+                             {food.description}
+                         </p>
+@@ -185,7 +143,7 @@ const FoodDetailPage = () => {
+                     <section className="animate-in fade-in slide-in-from-bottom-5 duration-700 delay-300">
+                         <div className="flex items-center justify-between mb-8">
+                             <h2 className="text-3xl font-black text-neutral-900 dark:text-white">You Might Also Like</h2>
+-                            <Link to="/menu" className="text-red-500 font-bold hover:underline mb-1">View All</Link>
++                            <Link to="/" className="text-red-500 font-bold hover:underline mb-1">View All</Link>
+                         </div>
+                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+                             {recommendations.map((item: any) => (
+diff --git a/frontend/src/pages/Login/Login.tsx b/frontend/src/pages/Login/Login.tsx
+index a0c59ae..73f5095 100644
+--- a/frontend/src/pages/Login/Login.tsx
++++ b/frontend/src/pages/Login/Login.tsx
+@@ -7,7 +7,9 @@ type AuthMode = "login" | "signup";
+ 
+ const Login = () => {
+   const [authMode, setAuthMode] = useState<AuthMode>("login");
++  const [isSeller, setIsSeller] = useState(false);
+   const [formData, setFormData] = useState({
++    restaurantName: "",
+     name: "",
+     email: "",
+     password: "",
+@@ -32,16 +34,21 @@ const Login = () => {
+     setError("");
+ 
+     try {
++      let account;
+       if (authMode === "login") {
+-        await login(formData.email, formData.password);
++        account = await login(formData.email, formData.password);
+       } else {
+         if (!formData.name) {
+           setError("Name is required");
+           return;
+         }
+-        await signup(formData.name, formData.email, formData.password);
++        if (isSeller && !formData.restaurantName.trim()) {
++          setError("Restaurant name is required");
++          return;
++        }
++        account = await signup(formData.name, formData.email, formData.password, isSeller ? formData.restaurantName.trim() : "");
+       }
+-      navigate(from, { replace: true });
++      navigate(account?.role === "seller" ? "/seller" : from, { replace: true });
+     } catch (err: any) {
+       if (authMode === "login" && err.message === "User doesn't exist") {
+         setAuthMode("signup");
+@@ -136,6 +143,34 @@ const Login = () => {
+             )}
+ 
+             <div className="space-y-4 overflow-y-auto max-h-[350px] pr-2 custom-scrollbar">
++              {authMode === "signup" && (
++                <div className="grid grid-cols-2 gap-3">
++                  {[false, true].map((seller) => (
++                    <button
++                      key={String(seller)}
++                      type="button"
++                      onClick={() => setIsSeller(seller)}
++                      className={`p-3 rounded-2xl border-2 font-bold ${isSeller === seller ? "border-red-500 text-red-500" : "border-slate-200 dark:border-neutral-700 text-slate-500"}`}
++                    >
++                      {seller ? "Seller (Restaurant)" : "Customer"}
++                    </button>
++                  ))}
++                </div>
++              )}
++
++              {authMode === "signup" && isSeller && (
++                <input
++                  type="text"
++                  name="restaurantName"
++                  placeholder="Restaurant Name"
++                  required
++                  maxLength={60}
++                  value={formData.restaurantName}
++                  onChange={handleChange}
++                  className="w-full px-4 py-4 bg-slate-50 dark:bg-neutral-800 border border-slate-100 dark:border-neutral-700 rounded-2xl focus:outline-none focus:border-red-500 text-slate-900 dark:text-white"
++                />
++              )}
++
+               {authMode === "signup" && (
+                 <div className="relative group">
+                   <User className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-red-500 transition-colors" size={20} />
+diff --git a/frontend/src/pages/profile/profile.tsx b/frontend/src/pages/profile/profile.tsx
+index 871b6a3..93f3198 100644
+--- a/frontend/src/pages/profile/profile.tsx
++++ b/frontend/src/pages/profile/profile.tsx
+@@ -5,13 +5,17 @@ import { Navigate } from "react-router-dom";
+ import { useAuth } from "../../components/context/AuthContext/AuthContext";
+ 
+ const Profile = () => {
+-  const { isAuthenticated } = useAuth();
++  const { isAuthenticated, user } = useAuth();
+ 
+   // If not authenticated, redirect to home
+   if (!isAuthenticated) {
+     return <Navigate to="/" replace />;
+   }
+ 
++  if (user?.role === "seller") {
++    return <Navigate to="/seller" replace />;
++  }
++
+   // Redirect based on user role
+ 
+   // Default redirect to user dashboard
+diff --git a/frontend/src/pages/seller/SellerDashboard.tsx b/frontend/src/pages/seller/SellerDashboard.tsx
+index f9308ee..7e5c4d1 100644
+--- a/frontend/src/pages/seller/SellerDashboard.tsx
++++ b/frontend/src/pages/seller/SellerDashboard.tsx
+@@ -1,82 +1,68 @@
+-import React from 'react';
++import React, { useEffect, useState } from 'react';
+ import { Link, Outlet, useLocation } from 'react-router-dom';
+-import { LayoutDashboard, ShoppingBag, Utensils, DollarSign, Settings, ChevronRight } from 'lucide-react';
++import axios from 'axios';
++import { LayoutDashboard, ShoppingBag, Utensils, LogOut } from 'lucide-react';
+ import Navbar from '../../components/layout/Navbar/Navbar';
+ import Footer from '../../components/layout/Footer/Footer';
++import { useStore } from '../../context/StoreContext';
++import { useAuth } from '../../components/context/AuthContext/AuthContext';
++
++const menuItems = [
++  { icon: LayoutDashboard, label: 'Dashboard', path: '/seller' },
++  { icon: ShoppingBag, label: 'Orders', path: '/seller/orders' },
++  { icon: Utensils, label: 'Menu Items', path: '/seller/menu' },
++];
+ 
+ const SellerDashboard = () => {
+   const location = useLocation();
++  const { url, token } = useStore();
++  const { logout } = useAuth();
++  const [seller, setSeller] = useState(null);
++  const [error, setError] = useState("");
+ 
+-  const menuItems = [
+-    { icon: LayoutDashboard, label: 'Dashboard', path: '/seller/dashboard' },
+-    { icon: ShoppingBag, label: 'Orders', path: '/seller/orders' },
+-    { icon: Utensils, label: 'Menu Items', path: '/seller/menu' },
+-    { icon: DollarSign, label: 'Earnings', path: '/seller/earnings' },
+-    { icon: Settings, label: 'Settings', path: '/seller/settings' },
+-  ];
++  const load = () => {
++    setError("");
++    axios.get(`${url}/api/seller/me`, { headers: { token } })
++      .then((response) => setSeller(response.data.data))
++      .catch((err) => setError(err.response?.data?.message || "Could not reach the server"));
++  };
+ 
+-  const isActive = (path: string) => location.pathname === path;
++  useEffect(() => {
++    if (token) load();
++  }, [token]);
+ 
+   return (
+-    <div className="min-h-screen bg-neutral-50 dark:bg-black flex flex-col transition-colors duration-300">
++    <div className="min-h-screen bg-neutral-50 dark:bg-black flex flex-col">
+       <Navbar />
+-      <div className="pt-24 flex-grow px-4 lg:px-8 max-w-7xl mx-auto w-full flex gap-8">
+-        {/* Sidebar */}
+-        <aside className="hidden lg:block w-72 flex-shrink-0 sticky top-24 h-fit">
+-          <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-neutral-100 dark:border-neutral-800 p-6">
+-            <div className="pb-6 border-b border-neutral-100 dark:border-neutral-800 mb-6">
+-              <h2 className="text-xl font-black text-neutral-900 dark:text-white">Seller Hub</h2>
+-              <p className="text-sm text-neutral-500 dark:text-neutral-400">Manage your restaurant</p>
+-            </div>
+-
+-            <nav className="space-y-1.5">
+-              {menuItems.map((item) => (
+-                <Link
+-                  key={item.path}
+-                  to={item.path}
+-                  className={`flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all font-medium ${isActive(item.path)
+-                    ? "bg-orange-500 text-white shadow-md shadow-orange-500/20"
+-                    : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-50 dark:hover:bg-neutral-800 hover:text-orange-500"
+-                    }`}
+-                >
+-                  <item.icon size={20} />
+-                  {item.label}
+-                  {isActive(item.path) && <ChevronRight className="ml-auto" size={16} />}
+-                </Link>
+-              ))}
+-            </nav>
+-          </div>
++      <div className="pt-24 flex-grow px-4 lg:px-8 max-w-7xl mx-auto w-full flex flex-col lg:flex-row gap-8 pb-10">
++        <aside className="lg:w-64 flex-shrink-0">
++          <h2 className="text-xl font-black text-neutral-900 dark:text-white mb-4">{seller?.restaurantName || "Seller Hub"}</h2>
++          <nav className="flex lg:flex-col gap-2 flex-wrap">
++            {menuItems.map((item) => (
++              <Link
++                key={item.path}
++                to={item.path}
++                className={`flex items-center gap-2 px-4 py-3 rounded-xl font-medium ${location.pathname === item.path ? "bg-orange-500 text-white" : "text-neutral-600 dark:text-neutral-400"}`}
++              >
++                <item.icon size={18} /> {item.label}
++              </Link>
++            ))}
++            <button onClick={logout} className="flex items-center gap-2 px-4 py-3 rounded-xl font-medium text-red-500">
++              <LogOut size={18} /> Logout
++            </button>
++          </nav>
+         </aside>
+ 
+-        {/* Main Content */}
+-        <main className="flex-1 min-w-0 pb-10">
+-          {location.pathname === '/seller/dashboard' ? (
+-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+-                {/* Basic Stats Overview */}
+-                <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm border border-neutral-100 dark:border-neutral-800">
+-                  <p className="text-gray-500 dark:text-neutral-400 mb-1 text-sm font-medium">Today's Sales</p>
+-                  <h3 className="text-3xl font-black text-neutral-900 dark:text-white">₹12,450</h3>
+-                </div>
+-                <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm border border-neutral-100 dark:border-neutral-800">
+-                  <p className="text-gray-500 dark:text-neutral-400 mb-1 text-sm font-medium">Active Orders</p>
+-                  <h3 className="text-3xl font-black text-neutral-900 dark:text-white">8</h3>
+-                </div>
+-                <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm border border-neutral-100 dark:border-neutral-800">
+-                  <p className="text-gray-500 dark:text-neutral-400 mb-1 text-sm font-medium">Total Menu Items</p>
+-                  <h3 className="text-3xl font-black text-neutral-900 dark:text-white">45</h3>
+-                </div>
+-              </div>
+-
+-              <div className="bg-white dark:bg-neutral-900 rounded-[24px] p-8 border border-neutral-100 dark:border-neutral-800 text-center py-20">
+-                <div className="w-16 h-16 bg-neutral-100 dark:bg-neutral-800 rounded-full flex items-center justify-center mx-auto mb-4">
+-                  <LayoutDashboard className="text-neutral-400" size={32} />
+-                </div>
+-                <h3 className="text-xl font-bold text-neutral-900 dark:text-white mb-2">Detailed Analytics Coming Soon</h3>
+-                <p className="text-neutral-500 dark:text-neutral-400">We are working on bringing you detailed charts and insights.</p>
+-              </div>
++        <main className="flex-1 min-w-0">
++          {error && <p className="text-red-500 font-medium">{error}</p>}
++          {seller && !seller.approved && (
++            <div className="bg-white dark:bg-neutral-900 rounded-3xl p-8 text-center">
++              <h3 className="text-xl font-bold text-neutral-900 dark:text-white mb-2">Waiting for approval</h3>
++              <p className="text-neutral-500 mb-4">The admin must approve your restaurant before you can add dishes.</p>
++              <button onClick={load} className="px-6 py-2 rounded-xl bg-orange-500 text-white font-bold">Check again</button>
+             </div>
+-          ) : <Outlet />}
++          )}
++          {seller?.approved && <Outlet />}
+         </main>
+       </div>
+       <Footer />
+diff --git a/frontend/src/pages/seller/SellerMenuManagement.tsx b/frontend/src/pages/seller/SellerMenuManagement.tsx
+index 547027a..dbfc97e 100644
+--- a/frontend/src/pages/seller/SellerMenuManagement.tsx
++++ b/frontend/src/pages/seller/SellerMenuManagement.tsx
+@@ -1,260 +1,105 @@
+-import React, { useState, useEffect } from 'react';
++import React, { useEffect, useState } from 'react';
+ import axios from 'axios';
+ import { useStore } from '../../context/StoreContext';
+-import { Plus, Trash2, LayoutGrid, List, Upload, X } from 'lucide-react';
+ 
+-const SellerMenuManagement = () => {
+-    const { url, food_list, fetchFoodList } = useStore();
+-    const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
++const CATEGORIES = ["Salad", "Rolls", "Deserts", "Sandwich", "Cake", "Pure Veg", "Pasta", "Noodles", "Pizza", "Main Course", "Rice", "Dessert", "Beverages"];
++const EMPTY = { name: "", description: "", price: "", category: "Salad" };
+ 
+-    // Form state
++const SellerMenuManagement = () => {
++    const { url, token, fetchFoodList } = useStore();
++    const [foods, setFoods] = useState([]);
++    const [form, setForm] = useState(EMPTY);
+     const [image, setImage] = useState<File | null>(null);
+-    const [data, setData] = useState({
+-        name: "",
+-        description: "",
+-        price: "",
+-        category: "Salad"
+-    });
++    const [editId, setEditId] = useState("");
++    const [fileKey, setFileKey] = useState(0);
++    const [busy, setBusy] = useState(false);
++    const config = { headers: { token } };
+ 
+-    const onChangeHandler = (event: any) => {
+-        const name = event.target.name;
+-        const value = event.target.value;
+-        setData(data => ({ ...data, [name]: value }));
+-    }
++    const load = () =>
++        axios.get(`${url}/api/seller/foods`, config)
++            .then((response) => setFoods(response.data.data || []))
++            .catch((error) => console.error("Error loading menu:", error));
+ 
+-    const onSubmitHandler = async (event: any) => {
+-        event.preventDefault();
+-        const formData = new FormData();
+-        formData.append("name", data.name);
+-        formData.append("description", data.description);
+-        formData.append("price", String(data.price));
+-        formData.append("category", data.category);
+-        if (image) {
+-            formData.append("image", image);
+-        }
++    useEffect(() => { load(); }, [token]);
+ 
+-        try {
+-            const response = await axios.post(`${url}/api/food/add`, formData);
+-            if (response.data.success) {
+-                setData({
+-                    name: "",
+-                    description: "",
+-                    price: "",
+-                    category: "Salad"
+-                });
+-                setImage(null);
+-                setIsAddModalOpen(false);
+-                fetchFoodList(); // Refresh list
+-                alert("Food item added successfully!");
+-            } else {
+-                alert(response.data.message);
+-            }
+-        } catch (error) {
+-            console.error("Error adding food:", error);
+-            alert("Failed to add food item");
+-        }
+-    }
+-
+-    const removeFood = async (foodId: string) => {
+-        if (!window.confirm("Are you sure you want to remove this item?")) return;
++    const reset = () => {
++        setForm(EMPTY);
++        setImage(null);
++        setEditId("");
++        setFileKey((k) => k + 1);
++    };
+ 
++    const run = async (request) => {
++        setBusy(true);
+         try {
+-            const response = await axios.post(`${url}/api/food/remove`, { id: foodId });
+-            if (response.data.success) {
+-                fetchFoodList();
+-                alert("Item removed successfully");
+-            } else {
+-                alert("Error removing item");
+-            }
++            await request();
++            await load();
++            fetchFoodList();
++            return true;
+         } catch (error) {
+-            console.error("Error removing food:", error);
++            alert(error.response?.data?.message || "Something went wrong");
++            return false;
++        } finally {
++            setBusy(false);
+         }
+-    }
+-
+-    return (
+-        <div className="p-1 md:p-6 space-y-8 animate-in fade-in duration-500">
+-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+-                <div>
+-                    <h1 className="text-3xl font-black text-neutral-900 dark:text-white">Menu Management</h1>
+-                    <p className="text-neutral-500 dark:text-neutral-400">Add, edit or remove dishes from your restaurant</p>
+-                </div>
+-                <div className="flex items-center gap-3">
+-                    <div className="flex bg-neutral-100 dark:bg-neutral-800 p-1 rounded-xl">
+-                        <button
+-                            onClick={() => setViewMode('grid')}
+-                            className={`p-2 rounded-lg transition-all ${viewMode === 'grid' ? 'bg-white dark:bg-neutral-700 shadow-sm text-orange-500' : 'text-neutral-400'}`}
+-                        >
+-                            <LayoutGrid size={20} />
+-                        </button>
+-                        <button
+-                            onClick={() => setViewMode('list')}
+-                            className={`p-2 rounded-lg transition-all ${viewMode === 'list' ? 'bg-white dark:bg-neutral-700 shadow-sm text-orange-500' : 'text-neutral-400'}`}
+-                        >
+-                            <List size={20} />
+-                        </button>
+-                    </div>
+-                    <button
+-                        onClick={() => setIsAddModalOpen(true)}
+-                        className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-orange-500/20 active:scale-95"
+-                    >
+-                        <Plus size={20} /> Add New Dish
+-                    </button>
+-                </div>
+-            </div>
++    };
+ 
+-            {/* Food Items List */}
+-            {viewMode === 'grid' ? (
+-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+-                    {food_list.map((item: any) => (
+-                        <div key={item._id} className="bg-white dark:bg-neutral-900 rounded-[24px] border border-neutral-100 dark:border-neutral-800 overflow-hidden group shadow-sm hover:shadow-xl transition-all duration-300">
+-                            <div className="relative aspect-video overflow-hidden">
+-                                <img
+-                                    src={item.image ? (item.image.startsWith('http') ? item.image : `${url}/images/${item.image}`) : 'https://placehold.co/600x400?text=No+Image'}
+-                                    alt={item.name}
+-                                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+-                                />
+-                                <button
+-                                    onClick={() => removeFood(item._id)}
+-                                    className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/90 dark:bg-neutral-800/90 backdrop-blur-md flex items-center justify-center text-red-500 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500 hover:text-white"
+-                                >
+-                                    <Trash2 size={18} />
+-                                </button>
+-                                <div className="absolute top-4 left-4 px-3 py-1 bg-white/90 dark:bg-neutral-800/90 backdrop-blur-md rounded-lg text-xs font-bold text-neutral-600 dark:text-neutral-300 shadow-sm">
+-                                    {item.category}
+-                                </div>
+-                            </div>
+-                            <div className="p-6">
+-                                <div className="flex items-start justify-between mb-2">
+-                                    <h3 className="text-xl font-black text-neutral-900 dark:text-white line-clamp-1">{item.name}</h3>
+-                                    <span className="text-xl font-black text-orange-500">₹{item.price}</span>
+-                                </div>
+-                                <p className="text-neutral-500 dark:text-neutral-400 text-sm line-clamp-2 mb-4">{item.description}</p>
+-                            </div>
+-                        </div>
+-                    ))}
+-                </div>
+-            ) : (
+-                <div className="bg-white dark:bg-neutral-900 rounded-[24px] border border-neutral-100 dark:border-neutral-800 overflow-hidden">
+-                    <table className="w-full text-left">
+-                        <thead>
+-                            <tr className="border-b border-neutral-100 dark:border-neutral-800">
+-                                <th className="px-6 py-4 font-bold text-neutral-900 dark:text-white">Dish</th>
+-                                <th className="px-6 py-4 font-bold text-neutral-900 dark:text-white">Category</th>
+-                                <th className="px-6 py-4 font-bold text-neutral-900 dark:text-white">Price</th>
+-                                <th className="px-6 py-4 font-bold text-neutral-900 dark:text-white text-right">Actions</th>
+-                            </tr>
+-                        </thead>
+-                        <tbody>
+-                            {food_list.map((item: any) => (
+-                                <tr key={item._id} className="border-b border-neutral-50 dark:border-neutral-800/50 hover:bg-neutral-50 dark:hover:bg-neutral-800/30 transition-colors">
+-                                    <td className="px-6 py-4">
+-                                        <div className="flex items-center gap-4">
+-                                            <img
+-                                                src={item.image ? (item.image.startsWith('http') ? item.image : `${url}/images/${item.image}`) : 'https://placehold.co/100x100?text=No+Image'}
+-                                                alt=""
+-                                                className="w-12 h-12 rounded-xl object-cover"
+-                                            />
+-                                            <span className="font-bold text-neutral-900 dark:text-white">{item.name}</span>
+-                                        </div>
+-                                    </td>
+-                                    <td className="px-6 py-4">
+-                                        <span className="px-3 py-1 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs font-bold text-neutral-600 dark:text-neutral-300">
+-                                            {item.category}
+-                                        </span>
+-                                    </td>
+-                                    <td className="px-6 py-4 font-black">₹{item.price}</td>
+-                                    <td className="px-6 py-4 text-right">
+-                                        <button
+-                                            onClick={() => removeFood(item._id)}
+-                                            className="p-2 text-neutral-400 hover:text-red-500 transition-colors"
+-                                        >
+-                                            <Trash2 size={20} />
+-                                        </button>
+-                                    </td>
+-                                </tr>
+-                            ))}
+-                        </tbody>
+-                    </table>
+-                </div>
+-            )}
++    const save = async (event) => {
++        event.preventDefault();
++        const ok = await run(() => {
++            if (editId) return axios.post(`${url}/api/seller/foods/update`, { ...form, id: editId }, config);
++            const data = new FormData();
++            Object.entries(form).forEach(([key, value]) => data.append(key, value));
++            if (image) data.append("image", image);
++            return axios.post(`${url}/api/seller/foods/add`, data, config);
++        });
++        if (ok) reset();
++    };
+ 
+-            {/* Add Food Modal */}
+-            {isAddModalOpen && (
+-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+-                    <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsAddModalOpen(false)}></div>
+-                    <div className="relative bg-white dark:bg-neutral-900 w-full max-w-2xl rounded-[32px] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300">
+-                        <div className="flex items-center justify-between p-8 border-b border-neutral-100 dark:border-neutral-800">
+-                            <div>
+-                                <h3 className="text-2xl font-black text-neutral-900 dark:text-white">Add New Dish</h3>
+-                                <p className="text-neutral-500 dark:text-neutral-400">Fill in the details to list a new item</p>
+-                            </div>
+-                            <button onClick={() => setIsAddModalOpen(false)} className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors">
+-                                <X size={24} />
+-                            </button>
+-                        </div>
++    const edit = (food) => {
++        setEditId(food._id);
++        setForm({ name: food.name, description: food.description, price: String(food.price), category: food.category });
++        window.scrollTo({ top: 0, behavior: "smooth" });
++    };
+ 
+-                        <form onSubmit={onSubmitHandler} className="p-8 space-y-6">
+-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+-                                <div className="space-y-6">
+-                                    <div className="flex flex-col gap-2">
+-                                        <label className="text-sm font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest pl-1">Upload Image</label>
+-                                        <label htmlFor="image" className="relative group cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed border-neutral-200 dark:border-neutral-700 hover:border-orange-500 dark:hover:border-orange-500 transition-all aspect-video flex items-center justify-center bg-neutral-50 dark:bg-neutral-800">
+-                                            {image ? (
+-                                                <img src={URL.createObjectURL(image)} alt="" className="w-full h-full object-cover" />
+-                                            ) : (
+-                                                <div className="flex flex-col items-center gap-2 text-neutral-400 group-hover:text-orange-500 transition-colors">
+-                                                    <Upload size={32} />
+-                                                    <span className="font-bold">Choose File</span>
+-                                                </div>
+-                                            )}
+-                                        </label>
+-                                        <input onChange={(e) => setImage(e.target.files ? e.target.files[0] : null)} type="file" id="image" hidden />
+-                                    </div>
+-                                </div>
++    const remove = (id) => {
++        if (window.confirm("Remove this dish?")) {
++            run(() => axios.post(`${url}/api/seller/foods/remove`, { id }, config));
++        }
++    };
+ 
+-                                <div className="space-y-6 text-black dark:text-white">
+-                                    <div className="flex flex-col gap-2">
+-                                        <label className="text-sm font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest pl-1">Product Name</label>
+-                                        <input onChange={onChangeHandler} value={data.name} name='name' type="text" placeholder="Type here" required className="w-full px-5 py-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:border-orange-500 dark:focus:border-orange-500 outline-none font-medium transition-all" />
+-                                    </div>
+-                                    <div className="flex flex-col gap-2">
+-                                        <label className="text-sm font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest pl-1">Product Description</label>
+-                                        <textarea onChange={onChangeHandler} value={data.description} name='description' rows={3} placeholder="Write content here" required className="w-full px-5 py-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:border-orange-500 dark:focus:border-orange-500 outline-none font-medium transition-all resize-none" />
+-                                    </div>
+-                                </div>
+-                            </div>
++    const set = (event) => setForm({ ...form, [event.target.name]: event.target.value });
++    const input = "p-3 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-transparent text-neutral-900 dark:text-white";
+ 
+-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-black dark:text-white">
+-                                <div className="flex flex-col gap-2">
+-                                    <label className="text-sm font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest pl-1">Product Category</label>
+-                                    <select onChange={onChangeHandler} name='category' className="w-full px-5 py-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:border-orange-500 dark:focus:border-orange-500 outline-none font-medium transition-all appearance-none cursor-pointer">
+-                                        <option value="Salad">Salad</option>
+-                                        <option value="Rolls">Rolls</option>
+-                                        <option value="Deserts">Deserts</option>
+-                                        <option value="Sandwich">Sandwich</option>
+-                                        <option value="Cake">Cake</option>
+-                                        <option value="Pure Veg">Pure Veg</option>
+-                                        <option value="Pasta">Pasta</option>
+-                                        <option value="Noodles">Noodles</option>
+-                                    </select>
+-                                </div>
+-                                <div className="flex flex-col gap-2">
+-                                    <label className="text-sm font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-widest pl-1">Product Price</label>
+-                                    <div className="relative">
+-                                        <span className="absolute left-5 top-1/2 -translate-y-1/2 font-black text-neutral-400">₹</span>
+-                                        <input onChange={onChangeHandler} value={data.price} name='price' type="number" placeholder="20" required className="w-full pl-10 pr-5 py-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 focus:border-orange-500 dark:focus:border-orange-500 outline-none font-black transition-all" />
+-                                    </div>
+-                                </div>
+-                            </div>
++    return (
++        <div className="space-y-6">
++            <form onSubmit={save} className="bg-white dark:bg-neutral-900 rounded-3xl p-6 grid sm:grid-cols-2 gap-3">
++                <h2 className="sm:col-span-2 text-xl font-black text-neutral-900 dark:text-white">{editId ? "Edit dish" : "Add a dish"}</h2>
++                <input required name="name" placeholder="Dish name" value={form.name} onChange={set} className={input} />
++                <input required name="price" type="number" min="1" placeholder="Price (₹)" value={form.price} onChange={set} className={input} />
++                <select name="category" value={form.category} onChange={set} className={input}>
++                    {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
++                </select>
++                {!editId && (
++                    <input key={fileKey} required type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImage(e.target.files?.[0] || null)} className={input} />
++                )}
++                <textarea required name="description" placeholder="Description" value={form.description} onChange={set} className={`${input} sm:col-span-2`} />
++                <button disabled={busy} className="py-3 rounded-xl bg-orange-500 text-white font-bold">{busy ? "Please wait..." : editId ? "Save changes" : "Add dish"}</button>
++                {editId && <button type="button" onClick={reset} className="py-3 rounded-xl border border-neutral-300 text-neutral-500">Cancel</button>}
++            </form>
+ 
+-                            <button type='submit' className="w-full bg-orange-500 hover:bg-orange-600 text-white py-4 rounded-2xl font-black text-xl shadow-xl shadow-orange-500/20 transition-all active:scale-[0.98] mt-4">
+-                                Add Dish to Menu
+-                            </button>
+-                        </form>
++            {foods.length === 0 && <p className="text-neutral-500">No dishes yet</p>}
++            {foods.map((food) => (
++                <div key={food._id} className="bg-white dark:bg-neutral-900 rounded-2xl p-4 flex items-center gap-4">
++                    <img src={`${url}/images/${food.image}`} alt={food.name} className="w-16 h-16 rounded-xl object-cover" />
++                    <div className="flex-1 min-w-0">
++                        <p className="font-bold text-neutral-900 dark:text-white truncate">{food.name}</p>
++                        <p className="text-sm text-neutral-500">{food.category} · ₹{food.price}</p>
+                     </div>
++                    <button onClick={() => edit(food)} className="text-orange-500 font-bold">Edit</button>
++                    <button onClick={() => remove(food._id)} className="text-red-500 font-bold">Delete</button>
+                 </div>
+-            )}
++            ))}
+         </div>
+     );
+ };
+diff --git a/frontend/src/pages/seller/SellerOrders.tsx b/frontend/src/pages/seller/SellerOrders.tsx
+new file mode 100644
+index 0000000..8f694aa
+--- /dev/null
++++ b/frontend/src/pages/seller/SellerOrders.tsx
+@@ -0,0 +1,56 @@
++import React, { useEffect, useState } from "react";
++import axios from "axios";
++import { useStore } from "../../context/StoreContext";
++
++const STATUSES = ["Food Processing", "Out for Delivery", "Delivered", "Cancelled"];
++
++const SellerOrders = () => {
++  const { url, token } = useStore();
++  const [orders, setOrders] = useState([]);
++
++  const load = () =>
++    axios.get(`${url}/api/seller/orders`, { headers: { token } })
++      .then((response) => setOrders(response.data.data || []))
++      .catch((error) => console.error("Error loading orders:", error));
++
++  useEffect(() => {
++    load();
++    const timer = setInterval(load, 15000);
++    return () => clearInterval(timer);
++  }, [token]);
++
++  const changeStatus = async (orderId, status) => {
++    try {
++      await axios.post(`${url}/api/seller/orders/status`, { orderId, status }, { headers: { token } });
++      load();
++    } catch (error) {
++      alert(error.response?.data?.message || "Could not update the order");
++    }
++  };
++
++  if (orders.length === 0) return <p className="text-neutral-500">No orders yet</p>;
++
++  return (
++    <div className="space-y-4">
++      {orders.map((order) => (
++        <div key={order.id} className="bg-white dark:bg-neutral-900 rounded-2xl p-5 shadow-sm text-neutral-700 dark:text-neutral-300">
++          <div className="flex flex-wrap justify-between gap-3 mb-3">
++            <p className="font-bold">#{order.id.slice(-6)} · {new Date(order.date).toLocaleString("en-IN")}</p>
++            <select value={order.status} onChange={(e) => changeStatus(order.id, e.target.value)} className="rounded-lg border border-neutral-300 p-2 bg-transparent">
++              {STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
++            </select>
++          </div>
++          {order.items.map((item) => (
++            <p key={item._id}>{item.quantity} × {item.name}</p>
++          ))}
++          <p className="font-bold mt-2">₹{order.amount}</p>
++          <p className="text-sm text-neutral-500 mt-2">
++            {order.address.firstName} {order.address.lastName}, {order.address.street}, {order.address.city} {order.address.zipcode} · {order.address.phone}
++          </p>
++        </div>
++      ))}
++    </div>
++  );
++};
++
++export default SellerOrders;
+diff --git a/frontend/src/pages/seller/SellerOverview.tsx b/frontend/src/pages/seller/SellerOverview.tsx
+index 0c26f0a..3be28d7 100644
+--- a/frontend/src/pages/seller/SellerOverview.tsx
++++ b/frontend/src/pages/seller/SellerOverview.tsx
+@@ -1,146 +1,48 @@
+-// src/pages/seller/SellerOverview.jsx
+-
+-import React from "react";
+-
+-import {
+-  Package,
+-  DollarSign,
+-  TrendingUp,
+-  Users,
+-  Clock,
+-  CheckCircle,
+-} from "lucide-react";
++import React, { useEffect, useState } from "react";
++import axios from "axios";
++import { useStore } from "../../context/StoreContext";
+ 
+ const SellerOverview = () => {
+-  const stats = [
+-    {
+-      icon: Package,
+-      label: "Total Orders",
+-      value: "1,234",
+-      change: "+12%",
+-      positive: true,
+-    },
+-    {
+-      icon: DollarSign,
+-      label: "Revenue",
+-      value: "₹45,670",
+-      change: "+8%",
+-      positive: true,
+-    },
+-    {
+-      icon: TrendingUp,
+-      label: "Average Rating",
+-      value: "4.5",
+-      change: "+0.2",
+-      positive: true,
+-    },
+-    {
+-      icon: Users,
+-      label: "Customers",
+-      value: "856",
+-      change: "+15%",
+-      positive: true,
+-    },
+-  ];
+-
+-  const recentOrders = [
+-    {
+-      id: "ORD001",
+-      items: "Chicken Biryani x2",
+-      customer: "John D.",
+-      status: "preparing",
+-      total: 598,
+-    },
+-    {
+-      id: "ORD002",
+-      items: "Paneer Butter Masala",
+-      customer: "Sarah M.",
+-      status: "ready",
+-      total: 279,
+-    },
+-    {
+-      id: "ORD003",
+-      items: "Margherita Pizza",
+-      customer: "Mike K.",
+-      status: "delivered",
+-      total: 349,
+-    },
++  const { url, token } = useStore();
++  const [stats, setStats] = useState(null);
++
++  useEffect(() => {
++    axios.get(`${url}/api/seller/stats`, { headers: { token } })
++      .then((response) => setStats(response.data.data))
++      .catch((error) => console.error("Error loading stats:", error));
++  }, [token]);
++
++  if (!stats) return <p className="text-neutral-500">Loading...</p>;
++
++  const cards = [
++    ["Today's Sales", `₹${stats.todaySales}`],
++    ["Total Sales", `₹${stats.totalSales}`],
++    ["Active Orders", stats.activeOrders],
++    ["Menu Items", stats.menuItems],
+   ];
+ 
+   return (
+     <div className="space-y-6">
+-      {/* Header */}
+-      <div className="flex items-center justify-between">
+-        <h1 className="text-2xl font-bold">Dashboard Overview</h1>
+-        <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-green-100 text-green-700">
+-          <CheckCircle size={18} />
+-          <span className="text-sm font-medium">Restaurant Open</span>
+-        </div>
+-      </div>
+-
+-      {/* Stats */}
+-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+-        {stats.map((stat) => (
+-          <div
+-            key={stat.label}
+-            className="bg-white rounded-xl shadow p-5"
+-          >
+-            <div className="flex items-center gap-4">
+-              <div className="w-12 h-12 rounded-lg bg-orange-100 flex items-center justify-center">
+-                <stat.icon className="text-orange-600" size={24} />
+-              </div>
+-              <div>
+-                <p className="text-xl font-bold">{stat.value}</p>
+-                <p className="text-sm text-gray-500">{stat.label}</p>
+-              </div>
+-            </div>
+-            <p
+-              className={`mt-2 text-sm ${
+-                stat.positive ? "text-green-600" : "text-red-600"
+-              }`}
+-            >
+-              {stat.change} from last month
+-            </p>
++      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
++        {cards.map(([label, value]) => (
++          <div key={label} className="bg-white dark:bg-neutral-900 p-5 rounded-2xl shadow-sm">
++            <p className="text-sm text-neutral-500">{label}</p>
++            <p className="text-2xl font-black text-neutral-900 dark:text-white">{value}</p>
+           </div>
+         ))}
+       </div>
+-
+-      {/* Recent Orders */}
+-      <div className="bg-white rounded-xl shadow p-6">
+-        <h2 className="font-bold mb-4">Recent Orders</h2>
+-        <div className="space-y-4">
+-          {recentOrders.map((order) => (
+-            <div
+-              key={order.id}
+-              className="flex items-center gap-4 p-4 rounded-lg bg-gray-50"
+-            >
+-              
+-              <Clock className="text-orange-600" size={28} />
+-              <div className="flex-1">
+-                <p className="font-medium">
+-                  {order.id} – {order.items}
+-                </p>
+-                <p className="text-sm text-gray-500">{order.customer}</p>
+-              </div>
+-              <span className="font-bold">₹{order.total}</span>
+-              <span
+-                className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${
+-                  order.status === "delivered"
+-                    ? "bg-green-100 text-green-700"
+-                    : order.status === "ready"
+-                    ? "bg-blue-100 text-blue-700"
+-                    : "bg-yellow-100 text-yellow-700"
+-                }`}
+-              >
+-                {order.status}
+-              </span>
+-            </div>
+-          ))}
+-        </div>
++      <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm">
++        <h3 className="font-bold text-neutral-900 dark:text-white mb-3">Top selling dishes</h3>
++        {stats.topFoods.length === 0 && <p className="text-neutral-500">No sales yet</p>}
++        {stats.topFoods.map((food) => (
++          <div key={food.name} className="flex justify-between py-2 text-neutral-700 dark:text-neutral-300">
++            <span>{food.name}</span>
++            <span className="font-bold">{food.quantity} sold</span>
++          </div>
++        ))}
+       </div>
+     </div>
+   );
+ };
+ 
+-
+ export default SellerOverview;
+diff --git a/frontend/src/pages/user/UserDashboard.tsx b/frontend/src/pages/user/UserDashboard.tsx
+index 25b7a51..2d2b46d 100644
+--- a/frontend/src/pages/user/UserDashboard.tsx
++++ b/frontend/src/pages/user/UserDashboard.tsx
+@@ -29,11 +29,7 @@ const UserDashboard = () => {
+     { icon: LayoutDashboard, label: "Overview", path: "/user/dashboard" },
+     { icon: User, label: "Profile", path: "/user/profile" },
+     { icon: Package, label: "Orders", path: "/user/orders" },
+-    { icon: Heart, label: "Favorites", path: "/user/favorites" },
+     { icon: MapPin, label: "Addresses", path: "/user/addresses" },
+-    { icon: Wallet, label: "Wallet", path: "/user/wallet" },
+-    { icon: Bell, label: "Notifications", path: "/user/notifications" },
+-    { icon: Star, label: "Reviews", path: "/user/reviews" },
+     { icon: HelpCircle, label: "Help & Support", path: "/user/help" },
+     { icon: Settings, label: "Settings", path: "/user/settings" },
+   ];
+diff --git a/frontend/src/pages/user/UserOverview.tsx b/frontend/src/pages/user/UserOverview.tsx
+index 1c97af1..18c582d 100644
+--- a/frontend/src/pages/user/UserOverview.tsx
++++ b/frontend/src/pages/user/UserOverview.tsx
+@@ -29,30 +29,6 @@ const UserOverview = () => {
+             color: "text-orange-600",
+             bgColor: "bg-orange-50",
+         },
+-        {
+-            title: "Favorites",
+-            description: "Access restaurants and dishes you’ve saved for quick ordering.",
+-            icon: Heart,
+-            path: "/user/favorites",
+-            color: "text-red-600",
+-            bgColor: "bg-red-50",
+-        },
+-        {
+-            title: "Wallet",
+-            description: "Check wallet balance, cashback, refunds, and payment transactions.",
+-            icon: Wallet,
+-            path: "/user/wallet",
+-            color: "text-green-600",
+-            bgColor: "bg-green-50",
+-        },
+-        {
+-            title: "Notifications",
+-            description: "Stay updated on order status, offers, and important account alerts.",
+-            icon: Bell,
+-            path: "/user/notifications",
+-            color: "text-purple-600",
+-            bgColor: "bg-purple-50",
+-        },
+         {
+             title: "Help",
+             description: "Get support for orders, payments, and account-related issues.",
+diff --git a/frontend/src/pages/user/UserProfile.tsx b/frontend/src/pages/user/UserProfile.tsx
+index cfe38e2..bc977c8 100644
+--- a/frontend/src/pages/user/UserProfile.tsx
++++ b/frontend/src/pages/user/UserProfile.tsx
+@@ -1,84 +1,53 @@
+-// src/pages/user/UserProfile.jsx
+-
+-import React from "react";
++import React, { useEffect, useState } from "react";
++import { Link } from "react-router-dom";
++import axios from "axios";
++import { Package, MapPin } from "lucide-react";
+ import { useAuth } from "../../components/context/AuthContext/AuthContext";
+-import { Package, MapPin, Wallet, Star, Edit, Camera } from "lucide-react";
++import { useStore } from "../../context/StoreContext";
+ 
+ const UserProfile = () => {
+-  const { user: authUser } = useAuth();
+-
+-  const user = {
+-    name: authUser?.name || "User",
+-    email: authUser?.email || "user@example.com",
+-    phone: "+91 9876543210", // Backend doesn 't return phone yet, keep placeholder or fetch profile
+-    avatar:
+-      authUser?.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
+-  };
++  const { user } = useAuth();
++  const { url, token } = useStore();
++  const [counts, setCounts] = useState({ orders: "-", addresses: "-" });
++
++  useEffect(() => {
++    if (!token) return;
++    const config = { headers: { token } };
++    Promise.all([
++      axios.post(`${url}/api/order/userorders`, {}, config),
++      axios.get(`${url}/api/user/addresses`, config),
++    ])
++      .then(([orders, addresses]) => setCounts({
++        orders: String((orders.data.data || []).length),
++        addresses: String((addresses.data.data || []).length),
++      }))
++      .catch((error) => console.error("Error loading profile:", error));
++  }, [token]);
+ 
+   const stats = [
+-    { icon: Package, label: "Total Orders", value: "0", color: "text-blue-600", bg: "bg-blue-100" }, // Ideally fetch order count
+-    { icon: MapPin, label: "Saved Addresses", value: "0", color: "text-purple-600", bg: "bg-purple-100" },
+-    { icon: Wallet, label: "Wallet Balance", value: "₹0", color: "text-green-600", bg: "bg-green-100" },
+-    { icon: Star, label: "Reviews Posted", value: "0", color: "text-orange-600", bg: "bg-orange-100" },
++    { icon: Package, label: "Total Orders", value: counts.orders, path: "/user/orders" },
++    { icon: MapPin, label: "Saved Addresses", value: counts.addresses, path: "/user/addresses" },
+   ];
+ 
+   return (
+-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+-      {/* Profile Header Card */}
+-      <div className="bg-white dark:bg-neutral-900 rounded-[32px] p-8 shadow-xl shadow-neutral-100 dark:shadow-none border border-neutral-100 dark:border-neutral-800 relative overflow-hidden group">
+-        <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-r from-orange-400 to-red-500 opacity-90"></div>
+-
+-        <div className="relative flex flex-col md:flex-row items-center md:items-end gap-6 mt-12">
+-          <div className="relative">
+-            <img
+-              src={user.avatar}
+-              alt={user.name}
+-              className="w-32 h-32 rounded-[2rem] object-cover ring-4 ring-white dark:ring-neutral-900 shadow-lg"
+-            />
+-            <button className="absolute bottom-2 right-[-10px] p-2 bg-neutral-900 text-white rounded-full shadow-lg hover:bg-neutral-800 transition-colors">
+-              <Camera size={16} />
+-            </button>
+-          </div>
+-
+-          <div className="flex-1 text-center md:text-left mb-2">
+-            <h1 className="text-3xl font-black text-neutral-900 dark:text-white mb-1">{user.name}</h1>
+-            <p className="text-neutral-500 dark:text-neutral-400 font-medium">{user.email} • {user.phone}</p>
+-          </div>
+-
+-          <button className="flex items-center gap-2 px-6 py-3 bg-neutral-900 dark:bg-white text-white dark:text-black rounded-xl hover:scale-105 transition-transform shadow-lg font-bold">
+-            <Edit size={18} />
+-            Edit Profile
+-          </button>
++    <div className="space-y-8">
++      <div className="flex items-center gap-6">
++        <img src={user?.avatar} alt={user?.name} className="w-24 h-24 rounded-3xl" />
++        <div className="min-w-0">
++          <h1 className="text-3xl font-black text-neutral-900 truncate">{user?.name}</h1>
++          <p className="text-neutral-500 font-medium truncate">{user?.email}</p>
+         </div>
+       </div>
+ 
+-      {/* Stats Grid */}
+-      <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
++      <div className="grid grid-cols-2 gap-6">
+         {stats.map((stat) => (
+-          <div
+-            key={stat.label}
+-            className="bg-white dark:bg-neutral-900 rounded-[24px] p-6 border border-neutral-100 dark:border-neutral-800 shadow-sm hover:shadow-md transition-all group"
+-          >
+-            <div className={`w-12 h-12 rounded-2xl ${stat.bg} ${stat.color} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
+-              <stat.icon size={24} />
+-            </div>
+-            <p className="text-3xl font-black text-neutral-900 dark:text-white mb-1">{stat.value}</p>
+-            <p className="text-sm font-medium text-neutral-500 dark:text-neutral-400">{stat.label}</p>
+-          </div>
++          <Link key={stat.label} to={stat.path} className="rounded-3xl p-6 border border-neutral-100 shadow-sm hover:shadow-md">
++            <stat.icon size={24} className="text-orange-500 mb-4" />
++            <p className="text-3xl font-black text-neutral-900">{stat.value}</p>
++            <p className="text-sm font-medium text-neutral-500">{stat.label}</p>
++          </Link>
+         ))}
+       </div>
+-
+-      {/* Recent Activity / Additional Section (Example) */}
+-      <div className="bg-gradient-to-br from-neutral-900 to-neutral-800 rounded-[32px] p-8 text-white relative overflow-hidden">
+-        <div className="relative z-10">
+-          <h3 className="text-2xl font-bold mb-2">Join Tomato Gold</h3>
+-          <p className="text-neutral-300 mb-6 max-w-md">Get unlimited free delivery and up to 30% extra discounts on dining and delivery.</p>
+-          <button className="px-6 py-3 bg-gradient-to-r from-orange-400 to-red-500 rounded-xl font-bold shadow-lg shadow-orange-500/20 hover:gap-3 transition-all flex items-center gap-2">
+-            Explore Plans <Wallet size={18} />
+-          </button>
+-        </div>
+-        <div className="absolute top-0 right-0 w-64 h-64 bg-orange-500 blur-[100px] opacity-20"></div>
+-      </div>
+     </div>
+   );
+ };
+diff --git a/frontend/src/pages/user/UserWallet.tsx b/frontend/src/pages/user/UserWallet.tsx
+deleted file mode 100644
+index 3b2ecbb..0000000
+--- a/frontend/src/pages/user/UserWallet.tsx
++++ /dev/null
+@@ -1,61 +0,0 @@
+-import React from 'react';
+-import { Wallet, CreditCard, History, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
+-
+-const UserWallet = () => {
+-    const transactions = [
+-        { id: 1, type: 'credit', title: 'Refund for Order #1234', amount: 250, date: 'Today, 2:30 PM' },
+-        { id: 2, type: 'debit', title: 'Payment for Order #5678', amount: 450, date: 'Yesterday, 8:15 PM' },
+-        { id: 3, type: 'credit', title: 'Cashback Received', amount: 50, date: '12 Jan, 10:00 AM' },
+-    ];
+-
+-    return (
+-        <div className="space-y-8">
+-            <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-3xl p-8 text-white shadow-xl shadow-orange-500/20 relative overflow-hidden">
+-                <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl" />
+-                <div className="relative z-10">
+-                    <p className="text-orange-100 font-medium mb-1">Total Balance</p>
+-                    <div className="flex items-baseline gap-1">
+-                        <span className="text-4xl font-bold">₹</span>
+-                        <span className="text-5xl font-bold">750.00</span>
+-                    </div>
+-                    <div className="mt-8 flex gap-4">
+-                        <button className="flex items-center gap-2 px-6 py-3 bg-white text-orange-600 rounded-xl font-bold shadow-sm hover:bg-orange-50 transition-colors">
+-                            <Plus className="w-5 h-5" /> Add Money
+-                        </button>
+-                    </div>
+-                </div>
+-            </div>
+-
+-            <div>
+-                <h2 className="text-xl font-bold text-neutral-900 dark:text-white mb-6">Recent Transactions</h2>
+-                <div className="space-y-4">
+-                    {transactions.map((tx) => (
+-                        <div key={tx.id} className="flex items-center justify-between p-4 bg-white dark:bg-neutral-800 rounded-2xl border border-neutral-100 dark:border-neutral-700">
+-                            <div className="flex items-center gap-4">
+-                                <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${tx.type === 'credit'
+-                                        ? 'bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400'
+-                                        : 'bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400'
+-                                    }`}>
+-                                    {tx.type === 'credit' ? <ArrowDownLeft className="w-6 h-6" /> : <ArrowUpRight className="w-6 h-6" />}
+-                                </div>
+-                                <div>
+-                                    <h4 className="font-bold text-neutral-900 dark:text-white">{tx.title}</h4>
+-                                    <p className="text-sm text-neutral-500 dark:text-neutral-400">{tx.date}</p>
+-                                </div>
+-                            </div>
+-                            <span className={`font-bold ${tx.type === 'credit' ? 'text-green-600 dark:text-green-400' : 'text-neutral-900 dark:text-white'
+-                                }`}>
+-                                {tx.type === 'credit' ? '+' : '-'}₹{tx.amount}
+-                            </span>
+-                        </div>
+-                    ))}
+-                </div>
+-            </div>
+-        </div>
+-    );
+-};
+-
+-// Start imports for missing components
+-import { Plus } from 'lucide-react';
+-
+-export default UserWallet;
+diff --git a/frontend/src/routes/AppRoutes.tsx b/frontend/src/routes/AppRoutes.tsx
+index 78f11ac..8dd6314 100644
+--- a/frontend/src/routes/AppRoutes.tsx
++++ b/frontend/src/routes/AppRoutes.tsx
+@@ -26,12 +26,15 @@ import UserOverview from "../pages/user/UserOverview";
+ import UserOrders from "../pages/user/UserOrders";
+ import UserProfile from "../pages/user/UserProfile";
+ import UserAddresses from "../pages/user/UserAddresses";
+-import UserWallet from "../pages/user/UserWallet";
+ import UserSettings from "../pages/user/UserSettings";
+ import OrderConfirmation from "../pages/OrderConfirmation";
+ 
+-// Components
+-import PlaceholderPage from "../components/PlaceholderPage/PlaceholderPage";
++
++// Seller Pages
++import SellerDashboard from "../pages/seller/SellerDashboard";
++import SellerOverview from "../pages/seller/SellerOverview";
++import SellerOrders from "../pages/seller/SellerOrders";
++import SellerMenuManagement from "../pages/seller/SellerMenuManagement";
+ 
+ const AppRoutes = () => {
+   return (
+@@ -67,10 +70,6 @@ const AppRoutes = () => {
+         <Route path="profile" element={<UserProfile />} />
+         <Route path="orders" element={<UserOrders />} />
+         <Route path="addresses" element={<UserAddresses />} />
+-        <Route path="wallet" element={<UserWallet />} />
+-        <Route path="favorites" element={<PlaceholderPage title="My Favorites" />} />
+-        <Route path="notifications" element={<PlaceholderPage title="Notifications" />} />
+-        <Route path="reviews" element={<PlaceholderPage title="My Reviews" />} />
+         <Route path="help" element={<UserHelp />} />
+         <Route path="settings" element={<UserSettings />} />
+       </Route>
+@@ -84,6 +83,20 @@ const AppRoutes = () => {
+         }
+       />
+ 
++      {/* Seller Routes */}
++      <Route
++        path="/seller"
++        element={
++          <ProtectedRoute role="seller">
++            <SellerDashboard />
++          </ProtectedRoute>
++        }
++      >
++        <Route index element={<SellerOverview />} />
++        <Route path="orders" element={<SellerOrders />} />
++        <Route path="menu" element={<SellerMenuManagement />} />
++      </Route>
++
+       {/* 404 */}
+       <Route path="*" element={<NotFound />} />
+ 

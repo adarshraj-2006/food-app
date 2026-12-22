@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 import userModel from "../models/userModel.js";
+import orderModel from "../models/orderModel.js";
+import foodModel from "../models/foodModel.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import validator from "validator";
@@ -124,4 +126,28 @@ const setSellerApproval = async (req, res) => {
     }
 }
 
-export { loginUser, registerUser, listUsers, setSellerApproval };
+// customers and sellers with their details, for the admin
+const listPeople = async (req, res) => {
+    try {
+        const [users, orders, foods] = await Promise.all([
+            userModel.find({ isAdmin: { $ne: true } }).select("-password -cartData").lean(),
+            orderModel.find({ $or: [{ payment: true }, { paymentMethod: "cod" }] }).lean(),
+            foodModel.find().lean()
+        ]);
+        return successResponse(res, "People", users.map((u) => {
+            const id = String(u._id), seller = Boolean(u.isSeller);
+            const mine = orders.filter((o) => seller ? o.items.some((i) => i.sellerId === id) : o.userId === id);
+            const amount = mine.filter((o) => o.payment).reduce((t, o) => t + (seller
+                ? o.items.filter((i) => i.sellerId === id && i.status !== "Cancelled").reduce((a, i) => a + i.price * i.quantity, 0)
+                : o.amount), 0);
+            return { id, seller, name: u.name, email: u.email, restaurant: u.restaurantName, approved: u.sellerApproved,
+                phone: u.addresses?.[0]?.phone, city: u.addresses?.[0]?.city, orders: mine.length, amount,
+                dishes: foods.filter((f) => f.sellerId === id).length };
+        }));
+    } catch (error) {
+        console.log(error);
+        return errorResponse(res, "Error loading people");
+    }
+}
+
+export { listPeople, loginUser, registerUser, listUsers, setSellerApproval };

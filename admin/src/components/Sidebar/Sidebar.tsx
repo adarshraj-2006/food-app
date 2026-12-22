@@ -9,6 +9,7 @@ const Sidebar = () => {
     const adminNavItems = [
         { icon: '🍔', label: 'Food Items', path: '/food-list' },
         { icon: '➕', label: 'Add Item', path: '/add-item' },
+        { icon: '🏪', label: 'Customers and sellers', path: '/people' },
         { icon: '👥', label: 'Users', path: '/users' },
     ];
 

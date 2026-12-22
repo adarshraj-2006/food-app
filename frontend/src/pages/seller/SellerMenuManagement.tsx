@@ -96,6 +96,12 @@ const SellerMenuManagement = () => {
                         <p className="font-bold text-neutral-900 dark:text-white truncate">{food.name}</p>
                         <p className="text-sm text-neutral-500">{food.category} · ₹{food.price}</p>
                     </div>
+                    <label className="text-sm text-neutral-500">Offer
+                        <select value={food.discount || 0} disabled={busy} className="ml-1 border rounded-lg p-1 bg-transparent"
+                            onChange={(e) => run(() => axios.post(`${url}/api/seller/foods/discount`, { id: food._id, discount: Number(e.target.value) }, config))}>
+                            {[0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70].map((d) => <option key={d} value={d}>{d ? `${d}% off` : "None"}</option>)}
+                        </select>
+                    </label>
                     <button onClick={() => edit(food)} className="text-orange-500 font-bold">Edit</button>
                     <button onClick={() => remove(food._id)} className="text-red-500 font-bold">Delete</button>
                 </div>
