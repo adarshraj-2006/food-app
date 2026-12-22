@@ -84,6 +84,7 @@ const listMyOrders = handle(async (req, res) => {
                 amount: items.reduce((sum, i) => sum + i.price * i.quantity, 0),
                 status: items[0]?.status || order.status,
                 paymentMethod: order.paymentMethod,
+                paid: order.payment,
                 address: { firstName, lastName, street, city, state, zipcode, phone }
             };
         });

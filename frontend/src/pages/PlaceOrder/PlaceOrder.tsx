@@ -45,6 +45,7 @@ const PlaceOrder = () => {
 
   const [method, setMethod] = useState("online");
   const [isPaying, setIsPaying] = useState(false);
+  const [success, setSuccess] = useState<object | null>(null);
 
   const placeOrder = async (event) => {
     event.preventDefault();
@@ -66,8 +67,9 @@ const PlaceOrder = () => {
       }
       const { key_id, order_id, amount, currency, db_order_id, total } = response.data.data;
 
-      if (response.data.data.test) alert("Payment successful (test mode). No money was charged.");
       if (method === "cod" || response.data.data.test) {
+        const state = { orderId: db_order_id, total, paymentMethod: response.data.data.test ? "Online (test)" : "Cash on Delivery", address: `${data.street}, ${data.city}` };
+        if (response.data.data.test) { setSuccess(state); return; }
         setCartItems({});
         navigate("/order-confirmation", { replace: true, state: { orderId: db_order_id, total, paymentMethod: response.data.data.test ? "Online (test)" : "Cash on Delivery", address: `${data.street}, ${data.city}` } });
         return;
@@ -223,6 +225,16 @@ const PlaceOrder = () => {
           </div>
         </div>
       </form>
+      {success && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
+          <div className="max-w-sm w-full rounded-3xl bg-white p-8 text-center text-neutral-900">
+            <div className="text-5xl text-green-600">✓</div>
+            <h2 className="text-2xl font-bold">Payment successful</h2>
+            <p className="my-4">Test mode: no money was charged.</p>
+            <button autoFocus className="rounded-full bg-green-600 px-8 py-2 font-bold text-white" onClick={() => { setCartItems({}); navigate("/order-confirmation", { replace: true, state: success }); }}>View order</button>
+          </div>
+        </div>
+      )}
     </MainLayout>
   );
 };

@@ -58,6 +58,7 @@ interface Order {
   items: OrderItem[];
   address: OrderAddress;
   paymentMethod: string;
+  paid?: boolean;
   date: string | number;
 }
 
@@ -840,7 +841,8 @@ const SellerOrders = () => {
 
                     {order.paymentMethod?.toLowerCase() === "cod"
                       ? "Cash on Delivery"
-                      : "Online Payment"
+                      : "Online Payment"}
+                    {order.paid ? " · Received" : " · Pending"
                     }
 
                   </span>

@@ -23,6 +23,7 @@ import userRouter from "./routes/userRoute.js";
 import cartRouter from "./routes/cartRoute.js";
 import orderRouter from "./routes/orderRoute.js";
 import publicRouter from "./routes/publicRoute.js";
+import adminRouter from "./routes/adminRoute.js";
 import sellerRouter from "./routes/sellerRoute.js";
 
 // Controllers & Middleware
@@ -86,6 +87,7 @@ app.use("/api/user", userRouter);
 app.use("/api/cart", cartRouter);
 app.use("/api/order", orderRouter);
 app.use("/api/seller", sellerRouter);
+app.use("/api/admin", adminRouter);
 app.use("/api", publicRouter);
 
 // Admin stats (protected)
