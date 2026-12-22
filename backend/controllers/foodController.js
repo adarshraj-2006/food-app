@@ -53,7 +53,7 @@ const addFood = async (req, res) => {
 // all food items
 const listFood = async (req, res) => {
     try {
-        const food = await foodModel.find({ sellerId: { $nin: await hiddenSellerIds() } });
+        const food = await foodModel.find({ available: { $ne: false }, sellerId: { $nin: await hiddenSellerIds() } });
         return successResponse(res, "Food items fetched", food.map((f) => ({ ...f.toObject(), price: finalPrice(f), originalPrice: f.price })));
     } catch (error) {
         console.log(error);

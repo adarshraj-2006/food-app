@@ -83,6 +83,7 @@ const listMyOrders = handle(async (req, res) => {
                 items,
                 amount: items.reduce((sum, i) => sum + i.price * i.quantity, 0),
                 status: items[0]?.status || order.status,
+                paymentMethod: order.paymentMethod,
                 address: { firstName, lastName, street, city, state, zipcode, phone }
             };
         });
@@ -111,6 +112,7 @@ const getMyStats = handle(async (req, res) => {
     const orders = await paidOrders(req.userId);
     const day = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
     const sold = {};
+    const week = Array.from({ length: 7 }, (_, i) => ({ date: day(Date.now() - (6 - i) * 86400000), amount: 0 }));
     let totalSales = 0, todaySales = 0, activeOrders = 0;
 
     for (const order of orders) {
@@ -119,6 +121,8 @@ const getMyStats = handle(async (req, res) => {
         // cash orders count as sales only after payment on delivery
         if (order.payment) {
             totalSales += amount;
+            const slot = week.find((w) => w.date === day(order.date));
+            if (slot) slot.amount += amount;
             if (day(order.date) === day(Date.now())) todaySales += amount;
         }
         if (items.some((i) => (i.status || order.status) !== "Delivered")) activeOrders += 1;
@@ -127,6 +131,7 @@ const getMyStats = handle(async (req, res) => {
 
     return successResponse(res, "Stats", {
         totalSales,
+        week,
         todaySales,
         activeOrders,
         menuItems: await foodModel.countDocuments({ sellerId: req.userId }),
@@ -143,4 +148,12 @@ const setDiscount = handle(async (req, res) => {
     return successResponse(res, "Discount Saved");
 });
 
-export { setDiscount, getProfile, listMyFoods, addMyFood, updateMyFood, removeMyFood, listMyOrders, updateMyOrder, getMyStats };
+const setAvailability = handle(async (req, res) => {
+    const { id, available } = req.body;
+    if (!mongoose.isValidObjectId(id) || typeof available !== "boolean") return errorResponse(res, "Invalid request", 400);
+    const food = await foodModel.findOneAndUpdate({ _id: id, sellerId: req.userId }, { available });
+    if (!food) return errorResponse(res, "Dish not found", 404);
+    return successResponse(res, "Saved");
+});
+
+export { setAvailability, setDiscount, getProfile, listMyFoods, addMyFood, updateMyFood, removeMyFood, listMyOrders, updateMyOrder, getMyStats };

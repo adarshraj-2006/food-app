@@ -12,6 +12,7 @@ const SellerMenuManagement = () => {
     const [image, setImage] = useState<File | null>(null);
     const [editId, setEditId] = useState("");
     const [fileKey, setFileKey] = useState(0);
+    const [search, setSearch] = useState("");
     const [busy, setBusy] = useState(false);
     const config = { headers: { token } };
 
@@ -89,8 +90,10 @@ const SellerMenuManagement = () => {
             </form>
 
             {foods.length === 0 && <p className="text-neutral-500">No dishes yet</p>}
-            {foods.map((food) => (
-                <div key={food._id} className="bg-white dark:bg-neutral-900 rounded-2xl p-4 flex items-center gap-4">
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search your menu" className="w-full border rounded-xl px-3 py-2 bg-transparent dark:text-white" />
+            {!foods.length && <p className="text-neutral-500">No dishes yet. Add your first one above.</p>}
+            {foods.filter((f) => f.name.toLowerCase().includes(search.toLowerCase())).map((food) => (
+                <div key={food._id} className="bg-white dark:bg-neutral-900 rounded-2xl p-4 flex flex-wrap items-center gap-4">
                     <img src={`${url}/images/${food.image}`} alt={food.name} className="w-16 h-16 rounded-xl object-cover" />
                     <div className="flex-1 min-w-0">
                         <p className="font-bold text-neutral-900 dark:text-white truncate">{food.name}</p>
@@ -102,6 +105,10 @@ const SellerMenuManagement = () => {
                             {[0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70].map((d) => <option key={d} value={d}>{d ? `${d}% off` : "None"}</option>)}
                         </select>
                     </label>
+                    <button disabled={busy} className={food.available === false ? "text-red-500 font-bold" : "text-green-600 font-bold"}
+                        onClick={() => run(() => axios.post(`${url}/api/seller/foods/availability`, { id: food._id, available: food.available === false }, config))}>
+                        {food.available === false ? "Out of stock" : "In stock"}
+                    </button>
                     <button onClick={() => edit(food)} className="text-orange-500 font-bold">Edit</button>
                     <button onClick={() => remove(food._id)} className="text-red-500 font-bold">Delete</button>
                 </div>

@@ -32,7 +32,7 @@ const placeOrder = async (req, res) => {
         const orderItems = [];
         for (const item of items) {
             const food = foods.find((f) => String(f._id) === String(item._id));
-            if (!food || hidden.includes(food.sellerId)) {
+            if (!food || food.available === false || hidden.includes(food.sellerId)) {
                 return errorResponse(res, "A dish in your cart is no longer available", 400);
             }
             orderItems.push({

@@ -54,7 +54,7 @@ const SellerDashboard = () => {
         </aside>
 
         <main className="flex-1 min-w-0">
-          {error && <p className="text-red-500 font-medium">{error}</p>}
+          {error && <p className="text-red-500 font-medium">{error} <button onClick={load} className="underline">Try again</button></p>}
           {seller && !seller.approved && (
             <div className="bg-white dark:bg-neutral-900 rounded-3xl p-8 text-center">
               <h3 className="text-xl font-bold text-neutral-900 dark:text-white mb-2">Waiting for approval</h3>
@@ -63,6 +63,7 @@ const SellerDashboard = () => {
             </div>
           )}
           {seller?.approved && <Outlet />}
+          {!seller && !error && <p className="text-neutral-500">Loading your restaurant…</p>}
         </main>
       </div>
       <Footer />

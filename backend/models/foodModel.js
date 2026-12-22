@@ -9,6 +9,7 @@ const foodSchema = new mongoose.Schema({
     // empty for dishes added by the admin
     sellerId: { type: String, default: null },
     sellerName: { type: String },
+    available: { type: Boolean, default: true },
     discount: { type: Number, default: 0, min: 0, max: 90 }
 });
 
