@@ -1,7 +1,7 @@
 import axios from "axios";
 
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://localhost:4000").replace(/\/$/, "");
+const BASE_URL = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? "https://food-app-o80r.onrender.com" : "http://localhost:4000")).replace(/\/$/, "");
 
 
 export const url = BASE_URL;
