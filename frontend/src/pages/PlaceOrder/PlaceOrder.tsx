@@ -60,7 +60,7 @@ const PlaceOrder = () => {
         await axios.post(url + "/api/user/addresses/add", { address: data }, { headers: { token } })
           .catch((error) => console.log(error));
       }
-      const response = await axios.post(url + "/api/order/place", { address: data, items, paymentMethod: method }, { headers: { token } });
+      const response = await axios.post(url + "/api/order/place", { address: data, items, paymentMethod: method, coupon: discount ? applied.code : undefined }, { headers: { token } });
       if (!response.data.success) {
         alert(response.data.message || "Error placing order");
         return;
@@ -131,7 +131,15 @@ const PlaceOrder = () => {
   const subtotal = getTotalCartAmount();
   const deliveryFee = subtotal === 0 ? 0 : DELIVERY_CHARGE;
   const platformFee = subtotal === 0 ? 0 : PLATFORM_FEE;
-  const total = subtotal + deliveryFee + platformFee;
+  const [code, setCode] = useState("");
+  const [applied, setApplied] = useState({ code: "", discount: 0, subtotal: 0 });
+  const [couponNote, setCouponNote] = useState("");
+  // a changed cart must apply the coupon again
+  const discount = applied.subtotal === subtotal ? applied.discount : 0;
+  const total = Math.round((subtotal - discount + deliveryFee + platformFee) * 100) / 100;
+  const applyCoupon = () => axios.post(url + "/api/coupon/check", { code, subtotal }, { headers: { token } })
+    .then((r) => { setApplied({ code, discount: r.data.discount, subtotal }); setCouponNote(`You save ₹${r.data.discount}`); })
+    .catch((e) => { setApplied({ code: "", discount: 0, subtotal: 0 }); setCouponNote(e.response?.data?.message || "Could not check the coupon"); });
 
   useEffect(() => {
     if (!token) {
@@ -210,6 +218,11 @@ const PlaceOrder = () => {
             </div>
             <hr />
 
+            <div className="my-3 flex gap-2">
+              <input aria-label="Coupon code" placeholder="Coupon code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+              <button type="button" onClick={applyCoupon} disabled={!code}>Apply</button>
+            </div>
+            {couponNote && <p className="text-sm">{discount || !applied.code ? couponNote : "Cart changed. Apply the coupon again."}</p>}
             <div className="cart-total-details">
               <p>Total</p>
               <p>₹{total}</p>

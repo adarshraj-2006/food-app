@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { hiddenSellerIds } from "../utils/sellers.js";
+import { couponDiscount } from "../models/couponModel.js";
 import foodModel from "../models/foodModel.js";
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
@@ -48,7 +49,10 @@ const placeOrder = async (req, res) => {
         }
 
         const subtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-        const amount = subtotal + DELIVERY_CHARGE + PLATFORM_FEE;
+        const code = req.body.coupon;
+        const discount = code ? await couponDiscount(code, subtotal) : 0;
+        if (discount === null) return errorResponse(res, "That coupon cannot be used on this order", 400);
+        const amount = Math.round((subtotal - discount + DELIVERY_CHARGE + PLATFORM_FEE) * 100) / 100;
 
         const test = !cod && process.env.PAYMENT_TEST_MODE === "true";
         const razorpayOrder = cod || test ? null : await createRazorpayOrder(amount);
@@ -57,6 +61,8 @@ const placeOrder = async (req, res) => {
             userId: req.userId,
             items: orderItems,
             amount,
+            discount,
+            coupon: discount ? code.trim().toUpperCase() : undefined,
             address,
             razorpayOrderId: razorpayOrder?.id,
             paymentMethod: cod ? "cod" : "online",

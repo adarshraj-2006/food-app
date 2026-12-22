@@ -1,5 +1,6 @@
 import express from "express";
 import mongoose from "mongoose";
+import { couponDiscount } from "../models/couponModel.js";
 import users from "../models/userModel.js";
 import food from "../models/foodModel.js";
 import auth from "../middleware/auth.js";
@@ -41,4 +42,10 @@ router.post("/popup", auth, adminAuth, handle(async (req, res) => {
   res.json({ success: true });
 }));
 
+// preview only: the order route calculates the discount again from database prices
+router.post("/coupon/check", auth, handle(async (req, res) => {
+  const discount = await couponDiscount(req.body.code, Number(req.body.subtotal) || 0);
+  if (discount === null) return res.status(400).json({ success: false, message: "Coupon is not valid for this order" });
+  res.json({ success: true, discount });
+}));
 export default router;

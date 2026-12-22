@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import food from "../models/foodModel.js";
 import order from "../models/orderModel.js";
+import coupon from "../models/couponModel.js";
 import auth from "../middleware/auth.js";
 import adminAuth from "../middleware/adminAuth.js";
 
@@ -41,5 +42,32 @@ router.get("/payments", handle(async (req, res) => {
     { $group: { _id: { method: "$paymentMethod", paid: "$payment", test: "$testPayment" }, count: { $sum: 1 }, amount: { $sum: "$amount" } } },
   ]);
   res.json({ success: true, data });
+}));
+router.get("/coupons", handle(async (req, res) =>
+  res.json({ success: true, data: await coupon.find().sort({ createdAt: -1 }) })));
+
+router.post("/coupons", handle(async (req, res) => {
+  const { code, percent, minOrder, expires } = req.body;
+  try {
+    // a date stays valid until the end of that day in India
+    await coupon.create({ code, percent, minOrder: minOrder || 0, expires: expires ? `${expires}T23:59:59+05:30` : undefined });
+    res.status(201).json({ success: true });
+  } catch (e) {
+    if (e.code !== 11000 && e.name !== "ValidationError") throw e;
+    res.status(400).json({ success: false, message: e.code === 11000 ? "That code already exists" : "Check the code, percent and date" });
+  }
+}));
+
+router.patch("/coupons/:id", handle(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id) || typeof req.body.active !== "boolean")
+    return res.status(400).json({ success: false, message: "Invalid change" });
+  await coupon.findByIdAndUpdate(req.params.id, { active: req.body.active });
+  res.json({ success: true });
+}));
+
+router.delete("/coupons/:id", handle(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid coupon" });
+  await coupon.findByIdAndDelete(req.params.id);
+  res.json({ success: true });
 }));
 export default router;

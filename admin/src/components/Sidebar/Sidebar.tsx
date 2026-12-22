@@ -12,6 +12,7 @@ const Sidebar = () => {
         { icon: '🏪', label: 'Customers and sellers', path: '/people' },
         { icon: '📣', label: 'Customer popup', path: '/popups' },
         { icon: '🍽️', label: 'All dishes & payments', path: '/menu' },
+        { icon: '🏷️', label: 'Coupons', path: '/coupons' },
         { icon: '👥', label: 'Users', path: '/users' },
     ];
 
